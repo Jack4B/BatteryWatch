@@ -38,7 +38,9 @@ def wait(what, probe, seconds=60):
             return value
         time.sleep(2)
     shot("failure")
-    print(ui()[:6000])
+    log = adb("logcat", "-d", "-b", "main,system,crash").splitlines()
+    print("\n".join([l for l in log if PKG in l or "AndroidRuntime" in l][-80:]))
+    print("on screen:", re.findall(r'(?: text| content-desc)="([^"]+)"', ui()))
     raise SystemExit(f"FAIL {what}")
 
 
@@ -87,9 +89,15 @@ def shot(name):
 
 
 def tab(index, expected):
-    # Nowe zadanie: ekran zaczyna się od góry, bez pozostałości po poprzednim teście
+    # Pierwszy start otwiera konfigurację; ekrany pamiętają przewinięcie, więc wracamy na górę
     sh(f"am start -W -n {PKG}/.MainActivity --ei tab {index}")
-    wait(f"tab: {expected}", lambda: find(expected))
+    if wait(f"tab: {expected}", lambda: find("Setup") and "setup" or find(expected)) == "setup":
+        tap("Back", scrolling=False)
+        wait(f"tab after setup: {expected}", lambda: find(expected))
+    w, h = size()
+    for _ in range(3):
+        sh(f"input swipe {w // 2} {h * 3 // 10} {w // 2} {h * 7 // 10} 80")
+    time.sleep(1)
 
 
 def saver():
@@ -179,8 +187,6 @@ wait("setting changed", lambda: saver() == "20")
 sh(f"settings put global {SAVER} 5; input keyevent HOME")
 time.sleep(2)
 tab(2, "Manage")
-for _ in range(4):
-    scroll(down=False)
 tap("Set again")
 wait("setting set again", lambda: saver() == "20")
 tap("Undo")
