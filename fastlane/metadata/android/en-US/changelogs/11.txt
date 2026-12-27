@@ -1,0 +1,1 @@
+Clearer battery rating: "Fast drain" with an explanation instead of "Critical". Fixed power shown as 0.00 W on some phones. Protected system parts are marked on the suspects list.

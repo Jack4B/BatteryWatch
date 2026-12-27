@@ -353,10 +353,10 @@ class OverlayService : Service() {
             val s = if (f == signOn) sign else ""
             when (f) {
                 OverlayField.CURRENT -> "$s${abs(b.dischargeMa)} mA"
-                OverlayField.POWER -> s + "%.1f W".format(abs(b.powerMw) / 1000)
+                OverlayField.POWER -> b.powerMw?.let { s + "%.1f W".format(abs(it) / 1000) } ?: "– W"
                 OverlayField.TEMPERATURE -> "%.1f °C".format(b.temperatureC)
                 OverlayField.LEVEL -> "${b.levelPct}%"
-                OverlayField.VOLTAGE -> "%.2f V".format(b.voltageMv / 1000.0)
+                OverlayField.VOLTAGE -> if (b.voltageMv > 0) "%.2f V".format(b.voltageMv / 1000.0) else "– V"
             }
         }
         label.setTextColor(if (charging) COLOR_CHARGE else COLOR_DISCHARGE)

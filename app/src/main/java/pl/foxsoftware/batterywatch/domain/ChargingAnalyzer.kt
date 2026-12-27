@@ -16,6 +16,7 @@ data class ChargeSample(
     /** BatteryManager.BATTERY_STATUS_*. */
     val status: Int,
 ) {
+    /** 0, gdy napięcie jest nieznane. */
     val powerW: Double get() = currentMa * voltageMv / 1_000_000.0
 }
 

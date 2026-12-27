@@ -380,8 +380,9 @@
     <!-- Przegląd -->
     <string name="health_now_title">Battery right now</string>
     <string name="health_now_ok">OK</string>
-    <string name="health_now_warn">Watch</string>
-    <string name="health_now_bad">Critical</string>
+    <string name="health_now_warn">Higher drain</string>
+    <string name="health_now_bad">Fast drain</string>
+    <string name="health_now_drain_explained">With the screen off the phone loses %1$.1f%% per hour, normal is below 1%%. This rates battery use since the last charge, not the condition of the battery.</string>
     <string name="health_now_hot">Overheating</string>
     <string name="health_now_unknown">Not rated yet</string>
     <string name="health_now_rate">At this pace %1$.0f%%/h, about %2$.1f h left</string>

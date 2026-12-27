@@ -380,10 +380,11 @@
     <string name="value_doze_normal">bez wyjątku</string>
 
     <!-- Przegląd -->
-    <string name="health_now_title">Kondycja baterii teraz</string>
+    <string name="health_now_title">Bateria teraz</string>
     <string name="health_now_ok">OK</string>
-    <string name="health_now_warn">Uwaga</string>
-    <string name="health_now_bad">Krytyczne</string>
+    <string name="health_now_warn">Większe zużycie</string>
+    <string name="health_now_bad">Szybkie zużycie</string>
+    <string name="health_now_drain_explained">Przy zgaszonym ekranie telefon traci %1$.1f%% na godzinę, norma to poniżej 1%%. To ocena zużycia od ostatniego ładowania, a nie stanu samej baterii.</string>
     <string name="health_now_hot">Przegrzanie</string>
     <string name="health_now_unknown">Bez oceny</string>
     <string name="health_now_rate">W tym tempie %1$.0f%%/h, zostało około %2$.1f h</string>

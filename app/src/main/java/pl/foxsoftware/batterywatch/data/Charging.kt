@@ -91,7 +91,8 @@ class ChargingDb(context: Context) : SQLiteOpenHelper(context, "charging.db", nu
                     timestamp = c.getLong(0),
                     levelPct = c.getInt(1),
                     currentMa = c.getInt(2),
-                    voltageMv = c.getInt(3),
+                    // Próbki sprzed 1.5.1 mogą mieć napięcie w woltach
+                    voltageMv = VoltageNormalizer.toMv(c.getInt(3)),
                     temperatureC = c.getDouble(4),
                     screenOn = c.getInt(5) == 1,
                     chargeCounterUah = if (c.isNull(6)) null else c.getLong(6),

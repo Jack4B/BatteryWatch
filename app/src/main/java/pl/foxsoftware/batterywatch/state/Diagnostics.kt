@@ -95,6 +95,7 @@ class Diagnostics(private val context: Context) {
                     else -> "not running"
                 },
                 sources = listOf(
+                    "battery raw" to runCatching { DeviceReader(context).rawReadings() }.getOrElse { it.javaClass.simpleName },
                     "batterystats" to (analysis.report?.let { "apps=${it.apps.size}, split=${it.split}" } ?: "not read"),
                     "other sources missing" to if (analysis.report == null) "not read" else analysis.signals.missing.joinToString().ifEmpty { "none" },
                 ),

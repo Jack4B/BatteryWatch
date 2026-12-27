@@ -110,7 +110,7 @@ fun OverviewScreen(
     }
 }
 
-/** „Kondycja baterii teraz”: poziom, prąd, moc, temperatura, Doze i Shizuku w jednej karcie. */
+/** „Bateria teraz”: poziom, prąd, moc, temperatura, Doze i Shizuku w jednej karcie. */
 @Composable
 private fun HealthCard(
     s: LiveBattery, samples: List<LiveBattery>, diagnosis: DiagnosisState, doze: DeviceIdle?, shizuku: ShizukuState, onSetup: () -> Unit,
@@ -141,6 +141,13 @@ private fun HealthCard(
                 offRate?.let { Hint(stringResource(R.string.plan_rate_now, it)) }
             }
         }
+        // Sama etykieta „Szybkie zużycie” brzmiałaby jak wyrok na baterię, więc mówimy, co oznacza
+        if (offRate != null && (verdict == R.string.health_now_bad || verdict == R.string.health_now_warn)) {
+            Text(
+                stringResource(R.string.health_now_drain_explained, offRate), Modifier.padding(top = Spacing.small),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         // Średnia z ostatnich 30 s wygładza skoki prądu
         val avgMa = samples.takeLast(15).map { it.dischargeMa }.average()
         val capacity = diagnosis.capacityMah ?: BatteryCapacity.estimate(0, s.chargeCounterUah, s.levelPct)
@@ -148,7 +155,7 @@ private fun HealthCard(
         Row(Modifier.fillMaxWidth().padding(vertical = Spacing.gap)) {
             // Według kierunku prądu: na ładowarce telefon może brać więcej, niż ona daje
             Reading(stringResource(if (s.dischargeMa < 0) R.string.live_charge_current else R.string.live_draw), "${abs(s.dischargeMa)} mA", Modifier.weight(1f))
-            Reading(stringResource(R.string.reading_power), "%.2f W".format(abs(s.powerMw) / 1000), Modifier.weight(1f))
+            Reading(stringResource(R.string.reading_power), s.powerMw?.let { "%.2f W".format(abs(it) / 1000) } ?: "–", Modifier.weight(1f))
             Reading(stringResource(R.string.temperature), "%.1f °C".format(s.temperatureC), Modifier.weight(1f))
         }
         if (rate != null && rate > 0.1) {
@@ -195,6 +202,12 @@ fun SuspectRow(s: Suspect, onClick: () -> Unit, modifier: Modifier = Modifier) {
         Row(Modifier.padding(horizontal = Spacing.small, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(s.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                s.protection?.let {
+                    Text(
+                        stringResource(R.string.suspect_protected, stringResource(it.label)), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 s.reasons.firstOrNull()?.let {
                     Text(
                         it.asString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

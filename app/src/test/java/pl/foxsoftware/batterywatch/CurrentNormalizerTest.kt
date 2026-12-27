@@ -7,6 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.foxsoftware.batterywatch.data.CurrentConvention
 import pl.foxsoftware.batterywatch.data.CurrentNormalizer
+import pl.foxsoftware.batterywatch.data.LiveBattery
+import pl.foxsoftware.batterywatch.data.VoltageNormalizer
 
 class CurrentNormalizerTest {
 
@@ -78,6 +80,22 @@ class CurrentNormalizerTest {
         val c = learnAll(-400_000 to true, 2_000_000 to false, 400_000 to true)
         assertEquals(1, c.dischargeSign)
         assertFalse(c.signed)
+    }
+
+    @Test
+    fun voltageInAnyUnitBecomesMillivolts() {
+        assertEquals(3870, VoltageNormalizer.toMv(3870))
+        assertEquals("całe wolty (realme)", 4000, VoltageNormalizer.toMv(4))
+        assertEquals("µV", 3870, VoltageNormalizer.toMv(3_870_000))
+        assertEquals("dwa ogniwa szeregowo", 8700, VoltageNormalizer.toMv(8700))
+        for (bad in listOf(0, -1, 1, 500, 100_000, Int.MAX_VALUE, Int.MIN_VALUE)) assertEquals(0, VoltageNormalizer.toMv(bad))
+    }
+
+    @Test
+    fun unknownVoltageGivesNoPowerInsteadOfZero() {
+        fun live(mv: Int) = LiveBattery(0, 84, 140, mv, 28.8, false, null, null, true)
+        assertEquals(560.0, live(4000).powerMw!!, 0.01)
+        assertNull(live(0).powerMw)
     }
 
     @Test

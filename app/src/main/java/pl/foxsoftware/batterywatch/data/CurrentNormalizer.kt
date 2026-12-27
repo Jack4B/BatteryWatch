@@ -20,6 +20,20 @@ data class CurrentConvention(
     val signed: Boolean = false,
 )
 
+/**
+ * EXTRA_VOLTAGE powinno być w mV, ale część telefonów podaje całe wolty (np. 4), a część µV.
+ * Zakresy się nie nakładają, więc jednostkę widać z pojedynczej wartości.
+ */
+object VoltageNormalizer {
+    /** Napięcie w mV; 0 = nieznane. Całe wolty dają tylko przybliżenie (4 V to 4,0–4,9 V). */
+    fun toMv(raw: Int): Int = when (raw) {
+        in 2..20 -> raw * 1000
+        in 2_000..20_000 -> raw
+        in 2_000_000..20_000_000 -> raw / 1000
+        else -> 0
+    }
+}
+
 /** Czysty Kotlin, bez Androida: testowany w CurrentNormalizerTest. */
 object CurrentNormalizer {
 

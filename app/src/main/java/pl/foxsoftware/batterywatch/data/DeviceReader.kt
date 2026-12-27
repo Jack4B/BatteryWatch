@@ -26,6 +26,7 @@ data class LiveBattery(
     val levelPct: Int,
     /** Dodatni = pobór z baterii, ujemny = ładowanie. */
     val dischargeMa: Int,
+    /** 0 = telefon nie podaje napięcia. */
     val voltageMv: Int,
     val temperatureC: Double,
     val charging: Boolean,
@@ -34,7 +35,8 @@ data class LiveBattery(
     val chargeCounterUah: Long?,
     val screenOn: Boolean,
 ) {
-    val powerMw: Double get() = dischargeMa * voltageMv / 1000.0
+    /** null, gdy napięcie jest nieznane: wtedy moc to „–”, a nie 0 W. */
+    val powerMw: Double? get() = if (voltageMv > 0) dischargeMa * voltageMv / 1000.0 else null
 }
 
 data class PermissionStatus(
@@ -101,13 +103,21 @@ class DeviceReader(private val context: Context) {
             timestamp = System.currentTimeMillis(),
             levelPct = level,
             dischargeMa = normalizeCurrent(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW), plugged == 0, charging),
-            voltageMv = sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0,
+            voltageMv = VoltageNormalizer.toMv(sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0),
             temperatureC = (sticky?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10.0,
             charging = charging,
             plugged = pluggedLabel(plugged),
             chargeCounterUah = counter,
             screenOn = pm.isInteractive,
         )
+    }
+
+    /** Surowe odczyty do raportu błędu: producenci podają je w różnych jednostkach. */
+    fun rawReadings(): String {
+        val sticky = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        return "voltage=${sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)}, " +
+            "current=${bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)}, " +
+            "counter=${bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)}"
     }
 
     fun charger(): ChargerInfo {

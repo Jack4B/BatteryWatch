@@ -123,7 +123,7 @@ fun ChargingScreen(vm: ChargingViewModel = viewModel()) {
                         ?: stringResource(if (s.mahFromCounter) R.string.ch_counter else R.string.ch_from_current),
                 )
                 StatTile(
-                    stringResource(R.string.ch_power), "%.1f W".format(s.peakPowerW), Modifier.weight(1f),
+                    stringResource(R.string.ch_power), if (s.peakPowerW > 0) "%.1f W".format(s.peakPowerW) else "–", Modifier.weight(1f),
                     stringResource(R.string.ch_power_sub, s.avgPowerW, s.peakCurrentMa),
                 )
             }

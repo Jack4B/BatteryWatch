@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-27
+
+### Changed
+- The label on the battery card says what is wrong: "Fast drain" instead of "Critical", with a line explaining that it rates battery use with the screen off, not the condition of the battery.
+- Protected apps and system parts on the suspects list are marked "Left alone" with the reason, without opening the app card.
+- The bug report includes the raw voltage, current and charge counter readings.
+
+### Fixed
+- Power shown as 0.00 W on phones that report the voltage in whole volts instead of millivolts. When the voltage is unknown, the app shows "–". Applies to Overview, the overlay, charging sessions and CSV.
+
 ## [1.5.0] - 2026-12-27
 
 First release of this fork. It is signed with a different key than the original app, so uninstall the original first (this deletes its history).

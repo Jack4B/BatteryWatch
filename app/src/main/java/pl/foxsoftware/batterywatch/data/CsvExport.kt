@@ -35,8 +35,8 @@ object CsvExport {
             samples.map {
                 listOf(
                     s.id, time(s.startTs, zone), s.plug, s.maxChargerW?.let { w -> num(w, 1) },
-                    time(it.timestamp, zone), it.timestamp, it.levelPct, it.currentMa, it.voltageMv,
-                    num(it.powerW, 2), num(it.temperatureC, 1), bool(it.screenOn), it.chargeCounterUah, it.status,
+                    time(it.timestamp, zone), it.timestamp, it.levelPct, it.currentMa, it.voltageMv.takeIf { v -> v > 0 },
+                    if (it.voltageMv > 0) num(it.powerW, 2) else null, num(it.temperatureC, 1), bool(it.screenOn), it.chargeCounterUah, it.status,
                 )
             }
         },

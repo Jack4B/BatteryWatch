@@ -238,7 +238,8 @@ class ChargingMonitorService : Service() {
     }
 
     private fun updateNotification(s: ChargeSample, plug: String?) {
-        val text = "%d%% · %d mA · %.1f W · %.1f °C".format(s.levelPct, s.currentMa, s.powerW, s.temperatureC)
+        val power = if (s.voltageMv > 0) "%.1f W".format(s.powerW) else "– W"
+        val text = "%d%% · %d mA · %s · %.1f °C".format(s.levelPct, s.currentMa, power, s.temperatureC)
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification(text, plug))
     }
 
