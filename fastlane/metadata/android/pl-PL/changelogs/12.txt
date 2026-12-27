@@ -1,0 +1,1 @@
+Raport dla AI: skopiuj dane o baterii z gotowym poleceniem i poproś dowolnego asystenta AI o plan naprawy (Diagnoza → Plan naprawy). Aplikacja niczego sama nie wysyła. Dopisek o ochronie na liście podejrzanych widać raz i w całości.

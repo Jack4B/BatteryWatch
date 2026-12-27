@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-27
+
 ### Added
 - Report for AI (Diagnosis → Repair plan): battery data with ready instructions to copy or share with any AI assistant. The app sends nothing by itself, protected apps are marked, and e-mail addresses, accounts and names of apps from other profiles are left out.
 
