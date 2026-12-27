@@ -80,6 +80,15 @@ class DrainSuspectsEngineTest {
         )
     }
 
+    /** Wartość przy pasku ma tłumaczyć punkty: trwający wakelock nie może pokazać „0 s”. */
+    @Test
+    fun liveWakelockShowsItsOwnDuration() {
+        val s = run(base.copy(apps = listOf(app(10001, 1.0))), DeepSignals(power = everything.power)).single()
+        val m = s.metrics.first { it.kind == MetricKind.WAKELOCKS }
+        assertEquals(10.0, m.points, 0.01)
+        assertEquals(Txt.Raw("20 min"), m.value)
+    }
+
     @Test
     fun sameInputGivesSameOrderedOutput() {
         val apps = listOf(app(10002, 100.0), app(10001, 100.0), app(10003, 200.0))

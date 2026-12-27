@@ -178,6 +178,8 @@ object DrainSuspectsEngine {
             ?.maxByOrNull { it.heldMs ?: 0 }
         var lockPoints = points(MetricKind.WAKELOCKS, heldMs?.let { it / HOUR / offH!! }, FULL_WAKELOCK_SHARE)
         if (heldMs != null && lockPoints >= 2) why(lockPoints, txt(R.string.why_wakelock, FindingsEngine.fmt(heldMs), heldCount))
+        // Batterystats liczy wakelock dopiero po zgaszeniu ekranu; wartość ma tłumaczyć punkty, więc pokazujemy dłuższy czas
+        val shownLockMs = listOfNotNull(heldMs, live?.takeIf { it.long }?.heldMs).maxOrNull()
         if (live != null && live.long) {
             lockPoints = maxOf(lockPoints, MetricKind.WAKELOCKS.max / 2.0)
             why(lockPoints, live.heldMs?.let { txt(R.string.why_wakelock_live, FindingsEngine.fmt(it)) } ?: txt(R.string.why_wakelock_live_unknown))
@@ -243,7 +245,7 @@ object DrainSuspectsEngine {
             },
             metrics = listOf(
                 Metric(MetricKind.SCREEN_OFF, drain, pctPerHour?.let { txt(R.string.value_pct_per_hour, it) }),
-                Metric(MetricKind.WAKELOCKS, lockPoints, heldMs?.let { Txt.Raw(FindingsEngine.fmt(it)) }),
+                Metric(MetricKind.WAKELOCKS, lockPoints, shownLockMs?.let { Txt.Raw(FindingsEngine.fmt(it)) }),
                 Metric(MetricKind.ALARMS, alarmPoints, alarmsPerHour?.let { txt(R.string.value_per_hour, it) }),
                 Metric(MetricKind.JOBS, jobPoints, jobsPerHour?.let { txt(R.string.value_per_hour, it) }),
                 Metric(MetricKind.CPU, cpuPoints, cpuPct?.let { txt(R.string.value_pct, it) }),
