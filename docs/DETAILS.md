@@ -106,7 +106,7 @@ gh attestation verify BatteryWatch-*.apk --repo Jack4B/BatteryWatch
 ## Report for AI
 
 **Diagnosis → Repair plan → Report for AI** puts together one text to paste into any AI assistant. You can add your own question,
-then copy the report, share it as text or save it to Downloads. The app sends nothing by itself and never carries out the AI's answer.
+then copy the report, share it as text or save it to Downloads. The app sends nothing by itself. The answer changes nothing until you load it as a preset and confirm the list.
 
 - **Instructions and rules:** a verdict, causes backed by numbers, a repair plan and a way to check the result. The AI is told to leave
   protected apps alone and to suggest only changes that can be undone.
@@ -115,6 +115,32 @@ then copy the report, share it as text or save it to Downloads. The app sends no
 - **Privacy:** the report contains the names of your apps. Apps from other profiles have no name, and e-mail addresses, accounts and the
   other data listed in the next section are removed. You see the whole text before you copy it.
 - App and wakelock names lose their formatting characters, and the AI is told to treat them as data, not as instructions.
+
+## Preset from AI
+
+The report asks the assistant to end its answer with a block of JSON. **Diagnosis → Repair plan → Load preset** finds that block in the
+pasted answer or in a file and shows what it would change. Only the items you select are applied.
+
+```json
+{
+  "batterywatch_preset": 1,
+  "name": "Example",
+  "apps": [
+    {"package": "com.example.shop", "action": "safe", "caution": false, "reason": "40 jobs per hour"}
+  ],
+  "settings": {"screen_timeout_seconds": 30, "auto_brightness": true, "wifi_scan_always": false, "bluetooth_scan_always": false}
+}
+```
+
+- **Closed list:** `action` is `safe` or `strong` (the two profiles from the app card), and only these four settings exist. Commands, other
+  settings and unknown fields are skipped, and the screen says how many. At most 40 apps.
+- **Protection:** protected apps, apps you left alone and apps that aren't installed can't be selected. Protection is checked again right
+  before each change.
+- **Caution:** items marked by the AI, and every `strong` one, are not selected by default.
+- **Backup first:** the current limits of the selected apps and the four settings are saved before the first change. If the state of an app
+  can't be read, that app is left alone. The app keeps the last five backups, and each one is also saved to Downloads as
+  `batterywatch-backup-….json`.
+- **Restoring:** use the button next to a backup, or load the file, also after reinstalling. A damaged or edited backup is rejected as a whole.
 
 ## Bug report
 

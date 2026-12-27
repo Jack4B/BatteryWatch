@@ -90,6 +90,9 @@ class AiReport(
         section(R.string.ai_days_title) { days() }
         if (input.sessions.isNotEmpty()) section(R.string.ai_charging_title) { charging() }
         section(R.string.ai_gaps_title) { gaps() }
+        section(R.string.ai_preset_title) {
+            append(t(R.string.ai_preset)).append("\n\n```json\n").append(PresetParser.SAMPLE).append("\n```")
+        }
     }.trimEnd() + "\n"
 
     private fun StringBuilder.phone() {
@@ -151,10 +154,10 @@ class AiReport(
         val apps = r.apps.filter { it.onBatteryMah >= 1 }.sortedByDescending { it.onBatteryMah }.take(MAX_APPS)
         if (apps.isEmpty()) return line(t(R.string.no_data))
         table(
-            listOf(R.string.ai_col_app, R.string.ai_col_total, R.string.ai_col_off, R.string.ai_col_background, R.string.ai_col_mostly, R.string.ai_col_state),
+            listOf(R.string.ai_col_app, R.string.ai_col_package, R.string.ai_col_total, R.string.ai_col_off, R.string.ai_col_background, R.string.ai_col_mostly, R.string.ai_col_state),
             apps.map { a ->
                 listOf(
-                    app(a.uid), number(a.onBatteryMah), if (r.split == DrainSplit.NONE) "–" else number(a.onBatteryScreenOffMah),
+                    app(a.uid), packageOf(a.uid)?.takeIf { own(a.uid) }?.let(::safe) ?: "–", number(a.onBatteryMah), if (r.split == DrainSplit.NONE) "–" else number(a.onBatteryScreenOffMah),
                     fmt(a.backgroundMs), mostly(a), state(a.uid, packageOf(a.uid)),
                 )
             },

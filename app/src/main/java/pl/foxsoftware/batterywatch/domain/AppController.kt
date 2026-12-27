@@ -181,6 +181,61 @@ class AppController(
         null
     }
 
+    /** Wszystko, co [restrict] może zmienić, do kopii; null = czegoś nie da się odczytać. */
+    suspend fun snapshot(pkg: String): List<SavedState>? = exclusive {
+        if (!shell.available() || !PackageNames.isValid(pkg)) return@exclusive null
+        val doze = readDoze(pkg) ?: return@exclusive null
+        val ops = BackgroundOp.entries.map { SavedState(ChangeKind.APP_OP, pkg, it.op, readOp(pkg, it.op) ?: return@exclusive null) }
+        val bucket = readBucket(pkg) ?: return@exclusive null
+        listOf(SavedState(ChangeKind.DOZE, pkg, "", dozeValue(doze.first))) + ops + SavedState(ChangeKind.BUCKET, pkg, "", bucket.toString())
+    }
+
+    /**
+     * Przywraca wartość z kopii. Powrót do stanu sprzed naszej zmiany to zwykłe cofnięcie; w innym wypadku
+     * przywrócenie jest nową zmianą, z własnym wpisem i sprawdzeniem ochrony.
+     */
+    suspend fun restore(s: SavedState): StepResult {
+        if (!s.valid || !s.kind.aboutApp) return StepResult.Failed(StepFailure.COMMAND)
+        val own = log.find(s.kind, s.key, s.detail)
+        if (own != null && s.sameAs(own.before)) return undo(own) ?: StepResult.Unchanged
+        return exclusive {
+            val pkg = s.key
+            if (!shell.available()) return@exclusive StepResult.Failed(StepFailure.NO_SHELL)
+            when (s.kind) {
+                ChangeKind.APP_OP -> {
+                    val now = readOp(pkg, s.detail) ?: return@exclusive StepResult.Failed(StepFailure.UNREADABLE)
+                    val mode = s.value!!
+                    if (now == mode || allows(now) && allows(mode)) return@exclusive StepResult.Unchanged
+                    refusal(pkg, restricting = !allows(mode)) ?: applyOp(pkg, s.detail, mode)
+                }
+                ChangeKind.BUCKET -> {
+                    val now = readBucket(pkg) ?: return@exclusive StepResult.Failed(StepFailure.UNREADABLE)
+                    val bucket = s.value!!.toInt().coerceAtLeast(StandbyBucket.ACTIVE.value)
+                    // System sam przesuwa kubełki. Bez naszego wpisu zdejmujemy tylko ostry limit, a zwykłe wahania zostawiamy
+                    if (own == null && (now < StandbyBucket.RARE.value || bucket > now)) return@exclusive StepResult.Unchanged
+                    refusal(pkg, restricting = bucket > now) ?: applyBucket(pkg, bucket)
+                }
+                else -> {
+                    val now = readDoze(pkg)?.first ?: return@exclusive StepResult.Failed(StepFailure.UNREADABLE)
+                    val listed = s.value == Change.LISTED
+                    if (now == listed) return@exclusive StepResult.Unchanged
+                    refusal(pkg, restricting = !listed) ?: applyDoze(pkg, listed)
+                }
+            }
+        }
+    }
+
+    private fun SavedState.sameAs(before: String?) = value == before || when (kind) {
+        ChangeKind.APP_OP -> value != null && before != null && allows(value) && allows(before)
+        // Kubełek wyjątku nadaje system, gdy aplikacja wróci na listę wyjątków; tu wystarczy zdjąć nasz limit
+        ChangeKind.BUCKET -> value == StandbyBucket.EXEMPTED.value.toString()
+        else -> false
+    }
+
+    private fun allows(mode: String) = mode == ALLOW || mode == AppOpsParser.DEFAULT
+
+    private fun dozeValue(listed: Boolean) = if (listed) Change.LISTED else Change.NOT_LISTED
+
     private suspend fun applyOp(pkg: String, op: String, mode: String): StepResult {
         val before = readOp(pkg, op) ?: return StepResult.Failed(StepFailure.UNREADABLE)
         val same = before == mode || mode == ALLOW && before == AppOpsParser.DEFAULT
@@ -216,11 +271,10 @@ class AppController(
         val (user, system) = readDoze(pkg) ?: return StepResult.Failed(StepFailure.UNREADABLE)
         if (!listed && !user && system) return StepResult.Failed(StepFailure.SYSTEM_EXCEPTION)
         if (user == listed) return StepResult.Unchanged
-        fun value(on: Boolean) = if (on) Change.LISTED else Change.NOT_LISTED
         return change(
-            ChangeKind.DOZE, pkg, "", value(user), value(listed),
+            ChangeKind.DOZE, pkg, "", dozeValue(user), dozeValue(listed),
             "cmd deviceidle whitelist ${if (listed) "+" else "-"}$pkg",
-        ) { readDoze(pkg)?.first?.let(::value) }
+        ) { readDoze(pkg)?.first?.let(::dozeValue) }
     }
 
     /**

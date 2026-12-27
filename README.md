@@ -52,6 +52,7 @@ The battery statistics reader, charging monitor, history and repair plan come fr
 | **Updates** | manual | in the background from GitHub, through Shizuku |
 | **Setup** | "Missing permissions" banner | step-by-step screen |
 | **Report for AI** | none | your data with ready instructions, to paste into any AI assistant |
+| **Preset from AI** | none | paste the answer, select what to change, apply; a backup is made first |
 | **Reporting a problem** | by hand | report prepared in the app, personal data removed |
 | **Android 12–15** | no per-app battery use | works |
 
@@ -96,6 +97,7 @@ A separate process started by Shizuku downloads the file, only from GitHub. You 
 **How do I ask an AI for advice?**
 Open **Diagnosis → Repair plan → Report for AI**, then copy the report or share it with an assistant such as Claude, ChatGPT or Gemini.
 The app sends nothing by itself. [What the report contains](docs/DETAILS.md#report-for-ai).
+The answer ends with a preset: copy it, tap **Load preset**, check the list and apply. [How presets work](docs/DETAILS.md#preset-from-ai).
 
 **What does "Fast drain" mean?**
 The phone loses more than 1.5% per hour with the screen off. It rates battery use since the last charge, not the condition of the battery.

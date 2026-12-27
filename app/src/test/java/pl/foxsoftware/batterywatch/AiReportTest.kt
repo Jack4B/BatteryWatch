@@ -22,6 +22,8 @@ import pl.foxsoftware.batterywatch.domain.DeepSignals
 import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
 import pl.foxsoftware.batterywatch.domain.DrainSuspectsEngine
 import pl.foxsoftware.batterywatch.domain.FindingsEngine
+import pl.foxsoftware.batterywatch.domain.Imported
+import pl.foxsoftware.batterywatch.domain.PresetParser
 import pl.foxsoftware.batterywatch.domain.ProtectionReason
 import pl.foxsoftware.batterywatch.domain.RepairPlanner
 import pl.foxsoftware.batterywatch.domain.Txt
@@ -91,6 +93,9 @@ class AiReportTest {
             // Tekst ma się zmieścić w schowku, udostępnianiu i jednej wiadomości do AI
             assertTrue("$dir: ${md.length}", md.length in 3_000..40_000)
         }
+        // AI ma skąd wziąć pakiety do presetu, a z samego raportu presetu nie da się wczytać
+        assertTrue("com.example.a$top" in rowOf(top, render(full)))
+        assertEquals(Imported.Unreadable(R.string.preset_error_sample), PresetParser.parse(render(full)))
         assertTrue("reply in English" in render(full) && "odpowiedz po polsku" in render(full, "values-pl"))
     }
 
@@ -106,7 +111,8 @@ class AiReportTest {
     /** Nieznany stan ograniczeń to nie „bez ograniczeń”. */
     @Test
     fun unknownStateIsNotReportedAsUnrestricted() {
-        val md = render(input().copy(restricted = null))
+        // Sam opis presetu dla AI używa tych słów
+        val md = render(input().copy(restricted = null)).substringBefore("## Preset for BatteryWatch")
         assertFalse("not restricted" in md)
         assertTrue("It isn't known which apps" in md)
         assertTrue("- Charge cycles: no data" in md)
@@ -135,13 +141,13 @@ class AiReportTest {
         assertEquals(1, md.lines().count { it.startsWith("## Rules") })
         assertFalse("jan@example.com" in md)
         val table = md.lines().filter { it.startsWith("| Evil") }
-        assertTrue(table.isNotEmpty() && table.all { row -> row.count { it == '|' } == 7 && row.length < 300 })
+        assertTrue(table.isNotEmpty() && table.all { row -> row.count { it == '|' } == 8 && row.length < 300 })
     }
 
     @Test
     fun missingSplitAndShortCycleAreSaidOutLoud() {
         val md = render(input().copy(report = dump.copy(split = DrainSplit.NONE, timeOnBatteryMs = 1_800_000)))
         assertTrue("Only 30 min on battery" in md)
-        assertEquals("–", rowOf(top, md).split(" | ")[2])
+        assertEquals("–", rowOf(top, md).split(" | ")[3])
     }
 }

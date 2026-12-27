@@ -61,11 +61,46 @@ class ActionExecutor(
         is FixAction.RestrictApp -> restrict(listOf(action.packageName), RestrictionProfile.SAFE)
     }
 
-    private suspend fun setting(kind: ChangeKind, key: String, value: String, label: Txt): ActionOutcome = withContext(Dispatchers.IO) {
+    /** Czy użytkownik pozwolił zmieniać ustawienia systemu (wygaszanie, jasność). */
+    fun canWriteSystem() = Settings.System.canWrite(context)
+
+    /** Ustawienia, które może zmienić preset, do kopii. Nieznany stan skanowania Wi-Fi pomijamy. */
+    suspend fun snapshotSettings(): List<SavedState> = withContext(Dispatchers.IO) {
+        listOfNotNull(
+            SavedState(ChangeKind.SYSTEM, SavedState.SCREEN_TIMEOUT, "", read(ChangeKind.SYSTEM, SavedState.SCREEN_TIMEOUT)),
+            SavedState(ChangeKind.SYSTEM, SavedState.BRIGHTNESS_MODE, "", read(ChangeKind.SYSTEM, SavedState.BRIGHTNESS_MODE)),
+            SavedState(ChangeKind.GLOBAL, SavedState.BLE_SCAN, "", read(ChangeKind.GLOBAL, SavedState.BLE_SCAN)),
+            wifiScanAlways()?.let { SavedState(ChangeKind.WIFI_SCAN, SavedState.WIFI_SCAN_KEY, "", if (it) "enabled" else "disabled") },
+        ).filter { it.valid }
+    }
+
+    /**
+     * Przywraca jedną wartość z kopii, od razu z wpisem do cofnięcia.
+     * @return opis błędu albo null, gdy się udało lub nie było czego zmieniać.
+     */
+    suspend fun restore(s: SavedState): Txt? {
+        if (!s.valid) return txt(R.string.fail_command)
+        if (s.kind.aboutApp) return (apps.restore(s) as? StepResult.Failed)?.let(::failure)
+        val own = log.find(s.kind, s.key, s.detail)
+        if (own != null && own.before == s.value) return undo(own)
+        val name = Txt.Raw(s.key)
+        val r = when {
+            s.kind == ChangeKind.WIFI_SCAN -> {
+                if (!shell.available()) return txt(R.string.fail_no_shizuku)
+                wifiScan(FixAction.ShellCommand(WIFI_SCAN + s.value, null, name, null))
+            }
+            read(s.kind, s.key) == s.value -> return null
+            s.kind == ChangeKind.SYSTEM && !canWriteSystem() -> return txt(R.string.msg_no_system_settings_perm)
+            else -> setting(s.kind, s.key, s.value, name)
+        }
+        return r.message.takeIf { r.failed }
+    }
+
+    private suspend fun setting(kind: ChangeKind, key: String, value: String?, label: Txt): ActionOutcome = withContext(Dispatchers.IO) {
         val before = read(kind, key)
         if (before == value) return@withContext ActionOutcome(txt(R.string.msg_already_set, label))
         val previous = log.find(kind, key)
-        val entry = log.record(kind, key, "", before, value)
+        val entry = log.record(kind, key, "", before, value.orEmpty())
         try {
             write(kind, key, value)
             // Producent może po cichu odrzucić zapis: wtedy nie mówimy, że się udało
@@ -97,8 +132,8 @@ class ActionExecutor(
             null -> if (after == "enabled") "disabled" else "enabled"
         }
         if (before == after) return ActionOutcome(txt(R.string.msg_already_set, action.label))
-        val previous = log.find(ChangeKind.WIFI_SCAN, "wifi_scan")
-        val entry = log.record(ChangeKind.WIFI_SCAN, "wifi_scan", "", before, after)
+        val previous = log.find(ChangeKind.WIFI_SCAN, SavedState.WIFI_SCAN_KEY)
+        val entry = log.record(ChangeKind.WIFI_SCAN, SavedState.WIFI_SCAN_KEY, "", before, after)
         val r = shell.run(action.command)
         if (r.ok) return ActionOutcome(txt(R.string.msg_done, action.label), listOf(entry.id))
         if (!r.lost) log.rollback(entry, previous)
@@ -180,7 +215,7 @@ class ActionExecutor(
         }
     }
 
-    private fun failure(f: StepResult.Failed): Txt {
+    fun failure(f: StepResult.Failed): Txt {
         val detail = f.output.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(160)
         return if (f.reason == StepFailure.COMMAND && detail != null) txt(R.string.fail_command_output, detail) else txt(f.reason.label)
     }

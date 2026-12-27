@@ -1,0 +1,1 @@
+Preset z AI: wklej odpowiedź AI, sprawdź listę i ogranicz zaznaczone aplikacje. Najpierw powstaje kopia, w aplikacji i w Pobranych, którą przywrócisz jednym przyciskiem. Raport dla AI zawiera teraz nazwy pakietów.

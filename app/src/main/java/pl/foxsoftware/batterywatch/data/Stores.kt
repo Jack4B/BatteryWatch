@@ -5,6 +5,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import pl.foxsoftware.batterywatch.domain.BackupStore
 import pl.foxsoftware.batterywatch.domain.ChangeStore
 
 /** Dziennik zmian w SharedPreferences (ten sam plik i klucz co do wersji 1.4.2, żeby nie zgubić zmian do cofnięcia). */
@@ -18,6 +19,17 @@ class PrefsChangeStore(context: Context) : ChangeStore {
     override fun save(json: String) {
         prefs.edit().putString("log", json).commit()
     }
+}
+
+/** Kopie sprzed ostatnich presetów. */
+class PrefsBackupStore(context: Context) : BackupStore {
+    private val prefs = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
+
+    override fun load(): String? = prefs.getString("copies", null)
+
+    // commit, nie apply: bez kopii na dysku nie zaczynamy zmian
+    @SuppressLint("ApplySharedPref")
+    override fun save(json: String): Boolean = prefs.edit().putString("copies", json).commit()
 }
 
 /** Aplikacje oznaczone przez użytkownika „Nie ruszaj”: nie pojawiają się na liście podejrzanych. */

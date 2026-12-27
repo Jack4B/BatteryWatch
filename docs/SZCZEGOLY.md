@@ -101,7 +101,7 @@ gh attestation verify BatteryWatch-*.apk --repo Jack4B/BatteryWatch
 ## Raport dla AI
 
 **Diagnoza → Plan naprawy → Raport dla AI** składa jeden tekst do wklejenia w dowolnego asystenta AI. Możesz dopisać własne pytanie,
-a potem skopiować raport, udostępnić go jako tekst albo zapisać w Pobranych. Aplikacja niczego sama nie wysyła i nie wykonuje odpowiedzi AI.
+a potem skopiować raport, udostępnić go jako tekst albo zapisać w Pobranych. Aplikacja niczego sama nie wysyła. Odpowiedź AI nic nie zmienia, dopóki nie wgrasz jej jako presetu i nie zatwierdzisz listy.
 
 - **Polecenie i zasady:** ocena, przyczyny z liczbami, plan naprawy i sposób sprawdzenia efektu. AI ma nie ruszać chronionych aplikacji
   i proponować tylko zmiany, które da się cofnąć.
@@ -110,6 +110,32 @@ a potem skopiować raport, udostępnić go jako tekst albo zapisać w Pobranych.
 - **Prywatność:** raport zawiera nazwy Twoich aplikacji. Aplikacje z innych profili nie mają nazw, a adresy e-mail, konta i inne dane
   z listy w następnym punkcie są usuwane. Przed skopiowaniem widzisz całą treść.
 - Nazwy aplikacji i wakelocków tracą znaki formatowania, a AI ma je traktować jako dane, a nie polecenia.
+
+## Preset z AI
+
+Raport prosi asystenta, żeby na końcu odpowiedzi dodał blok JSON. **Diagnoza → Plan naprawy → Wgraj preset** znajduje ten blok
+we wklejonej odpowiedzi albo w pliku i pokazuje, co by zmienił. Zmienia się tylko to, co zaznaczysz.
+
+```json
+{
+  "batterywatch_preset": 1,
+  "name": "Przykład",
+  "apps": [
+    {"package": "com.example.shop", "action": "safe", "caution": false, "reason": "40 zadań na godzinę"}
+  ],
+  "settings": {"screen_timeout_seconds": 30, "auto_brightness": true, "wifi_scan_always": false, "bluetooth_scan_always": false}
+}
+```
+
+- **Zamknięta lista:** `action` to `safe` albo `strong` (dwa zestawy z karty aplikacji), a ustawienia są tylko te cztery. Polecenia, inne
+  ustawienia i nieznane pola są pomijane, a ekran podaje ich liczbę. Najwyżej 40 aplikacji.
+- **Ochrona:** aplikacji chronionych, oznaczonych „Nie ruszaj” i niezainstalowanych nie da się zaznaczyć. Ochrona jest sprawdzana jeszcze
+  raz tuż przed każdą zmianą.
+- **Ostrożność:** pozycje oznaczone przez AI i każda `strong` nie są domyślnie zaznaczone.
+- **Najpierw kopia:** przed pierwszą zmianą zapisujemy obecne ograniczenia zaznaczonych aplikacji i cztery ustawienia. Aplikacji, której
+  stanu nie da się odczytać, nie ruszamy. Aplikacja trzyma pięć ostatnich kopii, a każda trafia też do Pobranych jako
+  `batterywatch-backup-….json`.
+- **Przywracanie:** przycisk przy kopii albo wczytanie pliku, także po ponownej instalacji. Uszkodzona lub zmieniona kopia jest odrzucana w całości.
 
 ## Raport błędu
 

@@ -14,6 +14,7 @@ import pl.foxsoftware.batterywatch.data.ChargingPrefs
 import pl.foxsoftware.batterywatch.data.DeviceReader
 import pl.foxsoftware.batterywatch.data.HistoryDb
 import pl.foxsoftware.batterywatch.data.PlanPrefs
+import pl.foxsoftware.batterywatch.data.PrefsBackupStore
 import pl.foxsoftware.batterywatch.data.PrefsChangeStore
 import pl.foxsoftware.batterywatch.data.ShizukuShell
 import pl.foxsoftware.batterywatch.data.SignalsCollector
@@ -60,6 +61,13 @@ class AppGraph(app: Application) {
     val status by lazy { StatusRepository(app, reader, scope) }
     val analysis by lazy {
         AnalysisRepository(reader, names, roles, SignalsCollector(), trusted, PlanPrefs(app), status, scope)
+    }
+    val presets by lazy {
+        Presets(
+            PrefsBackupStore(app), executor, apps, names, trusted, status,
+            protectionOf = { pkg -> names.protection(pkg, roles.read()) },
+            export = { name, json -> diagnostics.saveToDownloads(name, "application/json", json.toByteArray()) },
+        )
     }
     val updater by lazy { Updater(app, status) }
     val actions by lazy { Actions(scope, executor, status, analysis, messages) }

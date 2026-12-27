@@ -81,7 +81,7 @@ private enum class DiagnosisPage(val label: Int) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiagnosisScreen(
-    onApp: (Int) -> Unit, onAction: (FixAction) -> Unit, onSetup: () -> Unit, onReport: () -> Unit, onAi: () -> Unit,
+    onApp: (Int) -> Unit, onAction: (FixAction) -> Unit, onSetup: () -> Unit, onReport: () -> Unit, onAi: () -> Unit, onPreset: () -> Unit,
     vm: DiagnosisViewModel = viewModel(),
 ) {
     val state by vm.state.collectAsState()
@@ -134,7 +134,7 @@ fun DiagnosisScreen(
             when (DiagnosisPage.entries[page]) {
                 DiagnosisPage.SUSPECTS -> suspects(state, status, busy, onApp, onSetup, onBatch = { batch = true })
                 DiagnosisPage.PLAN -> plan?.let { p ->
-                    repairPlan(p, state.previousCycle, status.restricted.orEmpty(), showInfo, { showInfo = !showInfo }, onAction, vm::setMarkedDone, onAi) {
+                    repairPlan(p, state.previousCycle, status.restricted.orEmpty(), showInfo, { showInfo = !showInfo }, onAction, vm::setMarkedDone, onAi, onPreset) {
                         confirmAll = p.safeActions
                     }
                 }
@@ -199,14 +199,17 @@ private fun LazyListScope.suspects(
 
 private fun LazyListScope.repairPlan(
     plan: RepairPlan, previous: PreviousCycle?, restricted: Set<String>, showInfo: Boolean, onToggleInfo: () -> Unit,
-    onAction: (FixAction) -> Unit, onMark: (String, Boolean) -> Unit, onAi: () -> Unit, onApplyAll: () -> Unit,
+    onAction: (FixAction) -> Unit, onMark: (String, Boolean) -> Unit, onAi: () -> Unit, onPreset: () -> Unit, onApplyAll: () -> Unit,
 ) {
     item(key = "plan") { PlanHeader(plan, previous, onApplyAll) }
     item(key = "ai") {
         AppCard(Modifier.padding(bottom = Spacing.small)) {
             Text(stringResource(R.string.ai_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.ai_card_text), Modifier.padding(top = Spacing.tiny), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = onAi, modifier = Modifier.padding(top = Spacing.small)) { Text(stringResource(R.string.ai_open)) }
+            FlowRow(Modifier.padding(top = Spacing.small), horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
+                OutlinedButton(onClick = onAi) { Text(stringResource(R.string.ai_open)) }
+                OutlinedButton(onClick = onPreset) { Text(stringResource(R.string.preset_open)) }
+            }
         }
     }
     if (plan.steps.isEmpty()) item(key = "plan_empty") {

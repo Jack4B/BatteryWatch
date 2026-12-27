@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-27
+
+### Added
+- Preset from AI (Diagnosis → Repair plan → Load preset): paste the AI's answer or load a file, check the list, select what to change and apply it. A preset can only pick a safe or strong restriction per app and four phone settings. Protected apps and apps left alone can't be selected, and items that may break something are not selected by default.
+- Backup before every preset, in the app (the last five) and as a file in Downloads. It can be restored with one button, also from the file after reinstalling the app. Every change still has its own Undo.
+
+### Changed
+- The report for AI lists package names and asks the assistant to end its answer with a preset.
+
 ## [1.6.0] - 2026-12-27
 
 ### Added

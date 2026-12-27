@@ -52,6 +52,7 @@ Odczyt statystyk baterii, monitor ładowania, historia i plan naprawy pochodzą 
 | **Aktualizacje** | ręczne | w tle z GitHuba, przez Shizuku |
 | **Konfiguracja** | baner „Brakuje uprawnień” | ekran prowadzący krok po kroku |
 | **Raport dla AI** | brak | dane z gotowym poleceniem do wklejenia w dowolnego asystenta AI |
+| **Preset z AI** | brak | wklejasz odpowiedź, zaznaczasz zmiany i stosujesz; najpierw powstaje kopia |
 | **Zgłaszanie problemu** | ręcznie | raport przygotowany w aplikacji, bez danych osobowych |
 | **Android 12–15** | brak zużycia aplikacji | działa |
 
@@ -97,6 +98,7 @@ Plik pobiera osobny proces uruchomiony przez Shizuku, tylko z GitHuba. Możesz t
 **Jak zapytać o radę AI?**
 Otwórz **Diagnoza → Plan naprawy → Raport dla AI**, a potem skopiuj raport albo udostępnij go asystentowi, np. Claude, ChatGPT lub Gemini.
 Aplikacja niczego sama nie wysyła. [Co jest w raporcie](docs/SZCZEGOLY.md#raport-dla-ai).
+Na końcu odpowiedzi jest preset: skopiuj ją, dotknij **Wgraj preset**, sprawdź listę i zastosuj. [Jak działają presety](docs/SZCZEGOLY.md#preset-z-ai).
 
 **Co znaczy „Szybkie zużycie”?**
 Telefon traci ponad 1,5% na godzinę przy zgaszonym ekranie. To ocena zużycia od ostatniego ładowania, a nie stanu samej baterii.
