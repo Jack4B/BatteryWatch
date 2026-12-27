@@ -5,8 +5,42 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-27
+
+First release of this fork. It is signed with a different key than the original app, so uninstall the original first (this deletes its history).
+
 ### Added
 - Export to CSV (#29). "Export CSV" buttons on History (battery samples from the selected range), Charging (every saved session with its samples: level, current, voltage, power, temperature, screen, charge counter) and Diagnosis (per-app battery use since the last full charge: mAh screen on/off, time in foreground/background, alarms, CPU, network). The file is saved through the system file picker, so the app needs no storage permission. Comma-separated, dot decimals, UTF-8, local time plus a Unix timestamp in ms.
+- Suspects: apps get a score from 0 to 100 and a risk level (high, medium, low) for how much they keep the phone from saving battery, with the reasons in plain words. Sources: `batterystats`, `power`, `deviceidle`, `alarm`, `jobscheduler`, `activity services`, `activity processes`, standby buckets and `cpuinfo`. A missing source lowers the score and is shown as "no data". The three biggest suspects are on the Overview tab.
+- App card: what each part of the score is based on, two restriction profiles, standby bucket, Doze exception, background and wakelock permissions, force stop, system settings and "Leave alone".
+- Restricting several apps at once, with "Safe background restriction" or "Strong restriction + force stop".
+- Manage tab: change history grouped by app, undo for one app or for everything, and the list of apps left alone. The message after a change has an Undo button.
+- Setup screen that leads through Shizuku and the permissions and says what works without them. It opens by itself once, on the first start without permissions.
+- Background updates from GitHub Releases through Shizuku: checked twice a day, downloaded over an unmetered network, verified (SHA-256, package, version; Android checks the signature) and installed without a prompt. Can be turned off under Manage. The app still has no `INTERNET` permission.
+- Bug report without internet: a log of up to 200 KB on the phone, personal data removed before writing, a preview, then copy, share as `.md` / `.zip` or save to Downloads. After a crash the app offers a report on the next start.
+- Wallpaper colors can be turned off. Own light and dark colors are used then.
+- CI runs lint and checks that the built APK has no `INTERNET` permission.
+
+### Changed
+- Tabs: Overview, Diagnosis, Manage, Charging, History (before: Live, Charging, Diagnosis, History, Actions). Diagnosis has three pages: Suspects, Repair plan, Data.
+- "Restrict in background" now sets the standby bucket to *rare* instead of *restricted*. The stricter limit is in the strong profile.
+- Protected apps also include the app with the next alarm, Shizuku, battery and security managers of phone makers, and known watch, band and Android Auto apps, even when the system doesn't list them.
+- One ViewModel per area instead of one for the whole app. The repair plan is computed outside the UI.
+
+### Fixed
+- Android 12 to 15: per-app battery use was empty because the system prints it in a different format there.
+- Undo of an app that was exempt from battery optimization always failed, because bucket 5 can't be set by a command.
+- When the state of an app couldn't be read, the app still changed it and later "restored" a guessed value. Now it changes nothing.
+- Restricting ran two commands as one. If the second failed, the first change stayed without an undo entry.
+- The app closed when Shizuku stopped during force stop or undo.
+- The app closed when the system refused to start the charging monitor or the overlay from the background.
+- Two changes in the same millisecond got the same number in the change log, and undoing one removed both.
+- Commands without a time limit could block the analysis forever.
+- Battery capacity was assumed to be 5500 mAh when unknown. Now it is read from the charge counter or shown as unknown.
+- Unusual number formats in system data could close the app.
+- The message about a standby bucket that can't be changed now says why (battery optimization exception, or buckets turned off on the whole phone).
+- An unreadable list of restricted apps was treated as "none restricted".
+- Shizuku started or stopped while the app was open is noticed right away.
 
 ## [1.4.2] - 2026-12-15
 

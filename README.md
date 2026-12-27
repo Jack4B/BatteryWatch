@@ -3,7 +3,7 @@
 🇬🇧 English · 🇵🇱 [Polski](README.pl.md)
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/FoxSoftware-code/BatteryWatch)](../../releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Jack4B/BatteryWatch)](../../releases/latest)
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -12,7 +12,7 @@ An Android app that shows **what is really draining your battery** and helps you
 It reads the same data the system uses (`dumpsys batterystats`, `dumpsys cpuinfo`),
 turns it into a readable diagnosis and suggests concrete fixes. Every fix can be undone.
 
-> **No internet permission.** All measurements and history stay on your phone. No ads, no trackers.
+> **No internet permission.** The only network connection is the optional [update](#updates), made by Shizuku. All measurements and history stay on your phone. No ads, no trackers.
 
 > The interface is available in **English** and **Polish** and follows the system language.
 > On Android 13+ you can also pick it per app: Settings → Apps → BatteryWatch → Language.
@@ -20,19 +20,49 @@ turns it into a readable diagnosis and suggests concrete fixes. Every fix can be
 ## Screenshots
 
 <table>
-<tr><th align="center">Live</th><th align="center">Charging</th><th align="center">Diagnosis</th><th align="center">History</th><th align="center">Actions</th></tr>
-<tr><td><img src="docs/screenshots/live.png" width="160" alt="Live"></td><td><img src="docs/screenshots/charging.png" width="160" alt="Charging"></td><td><img src="docs/screenshots/diagnosis.png" width="160" alt="Diagnosis"></td><td><img src="docs/screenshots/history.png" width="160" alt="History"></td><td><img src="docs/screenshots/actions.png" width="160" alt="Actions"></td></tr>
+<tr><th align="center">Overview</th><th align="center">Suspects</th><th align="center">App card</th><th align="center">Manage</th><th align="center">Setup</th></tr>
+<tr><td><img src="docs/screenshots/overview.png" width="160" alt="Overview"></td><td><img src="docs/screenshots/suspects.png" width="160" alt="Suspects"></td><td><img src="docs/screenshots/app.png" width="160" alt="App card"></td><td><img src="docs/screenshots/manage.png" width="160" alt="Manage"></td><td><img src="docs/screenshots/setup.png" width="160" alt="Setup"></td></tr>
 </table>
 
 ## Features
 
-| Screen | What it shows |
+| Tab | What it shows |
 |---|---|
-| **Live** | Charge level, current draw (mA / W), temperature, drain rate in %/h and the processes using the most CPU (live list needs Shizuku; without it, apps by battery use since the last charge). Refreshes only while the screen is open. Optional **floating overlay** shows the current mA, W and °C over other apps (green while charging, orange on battery); turn it off with ✕ (long-press the bubble), the notification or the switch. |
+| **Overview** | "Battery right now": level, current (mA), power (W), temperature, Doze state and Shizuku status. Below it the three biggest **suspects** (tap one to open its card), the current chart, the processes using the most CPU (live list needs Shizuku; without it, apps by battery use since the last charge) and the optional **floating overlay** with mA, W and °C over other apps. Refreshes only while the screen is open. |
+| **Diagnosis** | Three pages. **Suspects**: apps scored 0–100 by how much they keep the phone from saving battery, with the reasons in plain words. **Repair plan**: numbered steps with the estimated gain in %/h, one-tap fixes and a before/after comparison with the previous charge cycle. **Data**: apps, wakelocks, wakeups, network and foreground services, with CSV export. |
+| **Manage** | Every change made in the app, grouped by app, with undo for one app or for everything. Also auto-brightness, screen timeout, background Wi-Fi/Bluetooth scanning, and the list of apps you chose to leave alone. |
 | **Charging** | A monitor that runs only while plugged in and starts automatically when you connect a charger. Every 10 s it records level, current, voltage, power, temperature and screen state. For each session it computes the rate in %/h, time to 80% and 100%, mAh added and estimated battery capacity, peak and average power, and time above 40 °C. It detects thermal throttling and charging pauses. Includes charts, 30-day history and alerts for charge thresholds (80/85/90/100%) and overheating. |
-| **Diagnosis** | A repair plan built from `batterystats` since the last full charge: numbered steps with the estimated gain in %/h and one-tap fixes, the biggest causes of screen-off drain, hardware wakeup sources (modem, Wi-Fi, Bluetooth, sensors, alarms) and a before/after comparison with the previous charge cycle. Detailed data (apps, wakelocks, wakeups, network) is below the plan. |
 | **History** | A sample every 15 minutes (WorkManager, no permanent background service), kept for 30 days. Separate drain rates for screen off and screen on, time-based charts of level and temperature, and a per-day summary: battery used, screen-on time, charges and max temperature. |
-| **Actions** | Auto-brightness, screen timeout, background Wi-Fi/Bluetooth scanning, shortcuts to gestures and AOD, and restricting apps in the background. Every change asks for confirmation and is logged, so you can undo it. |
+
+### How the suspect score works
+
+The score is a sum of six parts. The same data always gives the same score. A source that isn't available counts as zero and is
+shown as "no data", so without Shizuku a score can be too low but never too high.
+
+| Part | Points | Full points at |
+|---|---|---|
+| Screen-off drain | 35 | 0.5% of the battery per hour |
+| Wakelocks | 20 | 10% of the screen-off time |
+| Wake-up alarms | 15 | 12 per hour |
+| Background jobs | 10 | 20 per hour; repeated timeouts, failures or crashes give at least 6 |
+| CPU now | 10 | 15% |
+| Battery optimization exception | 10 | only when the other parts add up to 15 or more |
+
+60 and above is high risk, 30 and above is medium. Apps below 10 are not listed.
+
+### Restricting apps
+
+An app's card offers two profiles and separate switches. The batch dialog on the Suspects page uses the same profiles.
+
+| Profile | What it does |
+|---|---|
+| **Safe background restriction** | `RUN_ANY_IN_BACKGROUND` off, standby bucket *rare* |
+| **Strong restriction + force stop** | also removes the Doze exception, turns `RUN_IN_BACKGROUND` off, sets bucket *restricted* and stops the app |
+
+- The state from before a change is read first. If it can't be read, nothing is changed, because it couldn't be undone.
+- Each step has its own entry in the change history, and success is checked by reading the state again.
+- The app never restricts the launcher, keyboards, the default phone and SMS apps, accessibility services, watch, band and
+  Android Auto companions, the app with the next alarm, Shizuku, or core system and manufacturer services.
 
 ## Requirements
 
@@ -54,7 +84,7 @@ From version 1.4.1 on, Release APKs are built by GitHub Actions from a tagged co
 [build provenance attestation](../../attestations). You can check that a file was built from this repository:
 
 ```bash
-gh attestation verify BatteryWatch-*.apk --repo FoxSoftware-code/BatteryWatch
+gh attestation verify BatteryWatch-*.apk --repo Jack4B/BatteryWatch
 ```
 
 ### Build from source
@@ -94,36 +124,61 @@ The permissions survive reboots. You only need to grant them again after uninsta
 #### Without a computer: Shizuku
 
 [Shizuku](https://shizuku.rikka.app/) can be started on the phone itself through **Wireless debugging**
-(Developer options), no computer needed. Allow BatteryWatch access in Shizuku, then tap **"Grant via Shizuku"** on the
-"Missing permissions" banner: the app runs the same commands as `setup_permissions.sh` through Shizuku. The permissions
+(Developer options), no computer needed. The **Setup** screen (key icon at the top) leads you through it: install Shizuku,
+start it, allow access, then **"Grant via Shizuku"**. The app runs the same commands as `setup_permissions.sh` through Shizuku. The permissions
 stay after Shizuku is stopped and after a reboot. Even before that, while Shizuku is running, Diagnosis reads
 `dumpsys batterystats` through it, so it works without the `DUMP` permission. The OnePlus / OPPO / realme note
 above applies here as well.
 
 ### Shizuku (optional)
 
-When [Shizuku](https://shizuku.rikka.app/) is running, **"Restrict in background"** and **"Force stop"** run directly
-(`appops RUN_ANY_IN_BACKGROUND`, `standby-bucket restricted`, `am force-stop`). Without Shizuku the app
-opens that app's settings page and you make the change yourself.
+While [Shizuku](https://shizuku.rikka.app/) is running, the app can also:
 
-Shizuku also enables the live **Top processes** list on the Live screen. Android doesn't let regular apps read
-`dumpsys cpuinfo`, even with the `DUMP` permission, so without Shizuku that section shows apps by battery use
-since the last charge instead.
+- restrict and stop apps directly (`appops`, `am set-standby-bucket`, `deviceidle whitelist`, `am force-stop`) and undo it;
+  without Shizuku it opens that app's settings page and you make the change yourself,
+- read standby buckets and live CPU use for the suspect score, and show the live **top processes** list. Android doesn't let
+  regular apps read `dumpsys cpuinfo`, even with the `DUMP` permission.
+
+### Updates
+
+With Shizuku running, the app checks this repository's [Releases](../../releases) twice a day, downloads a newer version over
+an unmetered network and installs it in the background. It waits while you are using the app or a charge is being recorded. You can check
+at once, or turn it off, under **Manage → Updates**. Without Shizuku the app makes no network connection at all.
+
+- The app itself has no `INTERNET` permission. A separate process started by Shizuku downloads the file
+  ([`UpdateFetcher.kt`](app/src/main/java/pl/foxsoftware/batterywatch/update/UpdateFetcher.kt)), only over HTTPS and only from GitHub.
+- The request carries no data about you or your phone. GitHub sees your IP address, as with any download.
+- Before installing, the app checks the SHA-256 sum, package name and version. Android rejects a file signed with a different key.
 
 ## Project structure
 
 ```
 app/src/main/java/pl/foxsoftware/batterywatch/
-├── data/       device readers, dumpsys parsers, history and charging session databases
-├── domain/     diagnosis rules (FindingsEngine), charging analysis, applying and undoing actions
+├── data/       device readers, history and charging session databases
+│   ├── dumps/  parsers for dumpsys power, deviceidle, alarm, jobscheduler, activity
+│   └── diag/   diagnostics log, crash file, removal of personal data, bug report
+├── domain/     diagnosis rules (FindingsEngine), DrainSuspectsEngine, protection rules, changes and undo
+├── state/      state shared by all screens: permissions, analysis, actions, messages
+├── update/     background updates through Shizuku
 ├── charging/   charging monitor service and its automatic start
-└── ui/         Jetpack Compose screens and the ViewModel
+├── overlay/    floating overlay
+└── ui/         Jetpack Compose screens, one ViewModel per area, theme
 ```
+
+## Reporting a bug
+
+Tap the bug icon at the top of the app, or **Report a problem** on an error message. The app prepares a report in the layout of
+the GitHub issue form: version, phone model, permissions, Shizuku state and recent errors. You see the whole text first, then copy it,
+share it as `.md` or `.zip`, or save it to Downloads. After an unexpected crash the app offers the report on the next start.
+
+E-mail addresses, account names, Wi-Fi names, IP addresses and serial numbers are removed before anything is written to the log
+(up to 200 KB, stored only on the phone). The first lines of system dumps are added only if you turn that on.
+The app never sends anything by itself.
 
 ## Tests
 
 ```bash
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest lint
 ```
 
 The parser and diagnosis rules are tested against a real, **anonymized** `batterystats` dump
@@ -143,7 +198,7 @@ Contributions are welcome, especially:
 
 Look for issues labeled [`good first issue`](../../issues?q=is%3Aopen+label%3A%22good+first+issue%22),
 or ask in [Discussions](../../discussions). When reporting a bug, include your phone model, Android
-version and what doesn't show up. Don't paste a full `batterystats` dump, because it contains personal data.
+version and what doesn't show up, or paste the report from the app. Don't paste a full `batterystats` dump, because it contains personal data.
 
 ## FAQ
 
@@ -151,7 +206,7 @@ version and what doesn't show up. Don't paste a full `batterystats` dump, becaus
 The built-in screen and most apps show a percentage per app or estimate battery health. BatteryWatch reads the full
 `dumpsys batterystats` and shows *causes*: who holds wakelocks and wakes the phone with the screen off, what runs in the
 background, how much the cellular radio, flashlight or GPS use. Most findings come with a ready, reversible action.
-No ads, no paywall, no internet.
+No ads, no paywall, no tracking.
 
 **How much battery does the app itself use?**
 Very little: live data refreshes only while the screen is open, history is one sample every 15 min (WorkManager, no
@@ -160,17 +215,17 @@ On the author's phone it is about 0.5% of total
 drain. You can also install it, review the diagnosis, apply fixes and uninstall it.
 
 **Is it safe? The ADB permissions are powerful.**
-They are, which is why the code is open and the app has **no `INTERNET` permission**, so it can't send anything.
-System data is read with `dumpsys` (`batterystats`, `appops`, `companiondevice`) only while the app is open; the
-15-minute history sample doesn't call it. Changes (`appops`, `am set-standby-bucket`, `am force-stop`, settings) run
-only after you tap and confirm. With Shizuku, commands run as the shell user, which does have network access, so
+They are, which is why the code is open and the app has **no `INTERNET` permission**. The only code that uses the network is the [updater](#updates), which Shizuku runs and which only downloads from GitHub.
+System data is read with `dumpsys` (`batterystats`, `power`, `alarm`, `jobscheduler`, `deviceidle`, `activity`, `appops`, `companiondevice`) only while the app is open; the
+15-minute history sample doesn't call it. Changes (`appops`, `am set-standby-bucket`, `deviceidle whitelist`, `am force-stop`, settings) run
+only after you tap, and all except force stop can be undone. With Shizuku, commands run as the shell user, which does have network access, so
 there the guarantee is the code itself: a fixed list of commands, no arbitrary input.
 Release APKs can be verified (see [Download](#download)). An AI code review helps but proves nothing: a model can be
 manipulated by text inside the repository itself.
 
 **Nothing shows up on my Samsung / Pixel / Xiaomi.**
 Usually the permissions are missing: run `setup_permissions.sh` (see [Grant permissions](#grant-permissions)), or,
-without a computer, start Shizuku and tap "Grant via Shizuku" (see [Without a computer](#without-a-computer-shizuku)). The app was
+without a computer, start Shizuku and follow the Setup screen (see [Without a computer](#without-a-computer-shizuku)). The app was
 mostly tested on OnePlus; if something is still missing after granting them, [report it](../../issues) with your model and Android version.
 
 **How does it detect, say, a flashlight turned on in a pocket?**
@@ -188,8 +243,8 @@ most of it wouldn't work from there anyway. iOS doesn't give apps this kind of d
 
 ## Security
 
-- The app doesn't connect to the internet and doesn't send any data.
-- Every settings change asks for confirmation and stores the previous value, so you can undo it from the app.
+- The app doesn't send any data. Its only network connection is the [update](#updates) through Shizuku, which you can turn off.
+- Every change stores the previous value, so you can undo it from the app. Strong restrictions, force stop and plan steps ask for confirmation first.
 - The ADB permissions are powerful (`WRITE_SECURE_SETTINGS`, `DUMP`). Only install APKs built from this source, or Release APKs (1.4.1+) verified with `gh attestation verify`.
 
 ## License

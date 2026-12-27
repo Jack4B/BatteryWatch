@@ -2,7 +2,7 @@ name: Release
 
 # Buduje podpisany APK z tagu vX.Y.Z, dołącza sumę SHA-256 i poświadczenie pochodzenia (build provenance),
 # żeby każdy mógł sprawdzić, że plik w Releases powstał z kodu w repozytorium:
-#   gh attestation verify BatteryWatch-X.Y.Z.apk --repo FoxSoftware-code/BatteryWatch
+#   gh attestation verify BatteryWatch-X.Y.Z.apk --repo Jack4B/BatteryWatch
 #
 # Wymagane sekrety repozytorium:
 #   KEYSTORE_BASE64   – plik .jks zakodowany base64 (base64 -w0 release.jks)

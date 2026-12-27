@@ -143,6 +143,10 @@ class Updater(private val context: Context, private val status: StatusRepository
         } catch (e: UpdateException) {
             Diag.warn("update", e.message.orEmpty())
             _state.update { it.copy(error = e.text) }
+        } catch (e: IOException) {
+            // Zerwane Shizuku albo brak miejsca: to nie błąd programu, więc bez śladu stosu
+            Diag.warn("update", e.toString())
+            _state.update { it.copy(error = txt(R.string.update_fail_network)) }
         } catch (e: Exception) {
             Diag.error("update", e)
             _state.update { it.copy(error = txt(R.string.update_fail_network)) }

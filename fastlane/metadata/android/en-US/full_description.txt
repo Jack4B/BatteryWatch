@@ -1,14 +1,14 @@
 BatteryWatch shows what is really draining your battery and helps you fix it. It reads the same data the system uses (dumpsys batterystats, dumpsys cpuinfo), turns it into a readable diagnosis and suggests concrete fixes. Every fix can be undone.
 
-<b>No internet permission.</b> All measurements and history stay on your phone.
+<b>No internet permission.</b> The only network connection is the optional update made by Shizuku. All measurements and history stay on your phone.
 
 <b>Screens</b>
 <ul>
-<li><b>Live</b>: level, current draw (mA/W), temperature, drain rate and the processes using the most CPU (live list with Shizuku, otherwise apps by battery use since the last charge).</li>
+<li><b>Overview</b>: level, current draw (mA/W), temperature, the three biggest suspects and the processes using the most CPU (live list with Shizuku).</li>
+<li><b>Diagnosis</b>: apps scored 0-100 by how much they keep the phone from saving battery, with reasons; a repair plan with the estimated gain in %/h; detailed data with CSV export.</li>
+<li><b>Manage</b>: every change made in the app with undo, phone settings that affect the battery, and apps to leave alone.</li>
 <li><b>Charging</b>: a monitor that runs only while plugged in. Rate in %/h, time to 80% and 100%, estimated battery capacity, peak power, overheating and thermal throttling detection, charts, 30-day history and alerts.</li>
-<li><b>Diagnosis</b>: a repair plan from batterystats since the last charge: numbered steps with the estimated gain in %/h and one-tap fixes, the biggest causes of screen-off drain, hardware wakeup sources and a comparison with the previous charge cycle.</li>
 <li><b>History</b>: a sample every 15 minutes kept for 30 days, separate drain rates for screen off and screen on, time-based charts and a per-day summary.</li>
-<li><b>Actions</b>: auto-brightness, screen timeout, background scanning and restricting apps. Every change is confirmed and can be undone.</li>
 </ul>
 
 <b>Requirements</b>: the app needs system permissions (DUMP, BATTERY_STATS, WRITE_SECURE_SETTINGS) that are granted once over ADB with the setup_permissions.sh script from the repository. Shizuku is optional.

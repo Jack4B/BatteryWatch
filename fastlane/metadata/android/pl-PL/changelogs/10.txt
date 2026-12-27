@@ -1,0 +1,1 @@
+Nowe: ocena aplikacji 0-100 z powodami, odwracalne ograniczenia przez Shizuku, historia zmian z cofaniem, kreator konfiguracji, raport błędu z aplikacji i aktualizacja w tle przez Shizuku. Naprawione: puste zużycie aplikacji na Androidzie 12-15 i kilka awarii.

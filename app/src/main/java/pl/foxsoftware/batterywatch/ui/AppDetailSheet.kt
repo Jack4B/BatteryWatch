@@ -49,7 +49,8 @@ private enum class SheetConfirm { STRONG, FORCE_STOP, WAKE_LOCK }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppDetailSheet(state: AppSheetState, vm: AppsViewModel, snackbar: SnackbarHostState, onSetup: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = vm::close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)) {
+    // Od razu w całości: w połowie wysokości przyciski akcji były poza ekranem
+    ModalBottomSheet(onDismissRequest = vm::close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Box {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 24.dp)) {
                 Header(state)
