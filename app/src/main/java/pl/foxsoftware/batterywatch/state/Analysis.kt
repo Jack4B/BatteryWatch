@@ -51,10 +51,7 @@ data class DiagnosisState(
     val stopped: Set<String> = emptySet(),
     /** Wynik z poprzedniego cyklu ładowania, do porównania „przed i po”. */
     val previousCycle: PreviousCycle? = null,
-) {
-    /** Pierwsza analiza jeszcze trwa: UI pokazuje szkielet zamiast pustego ekranu. */
-    val firstLoad get() = loading && report == null
-}
+)
 
 /** Analiza batterystats i ocena podejrzanych. Jedna naraz; kolejne żądanie w trakcie czeka na tę samą. */
 class AnalysisRepository(

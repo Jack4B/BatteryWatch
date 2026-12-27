@@ -74,14 +74,14 @@ fun OverviewScreen(
         HealthCard(s, samples, diagnosis, doze, status.shizuku, onSetup)
         if (status.permissions != null && !status.canDiagnose) SetupCard(onSetup, Modifier.padding(top = Spacing.gap))
 
-        SectionTitle(stringResource(R.string.overview_suspects)) {
+        // Bez dostępu do statystyk zamiast listy jest karta konfiguracji powyżej
+        if (status.canDiagnose || diagnosis.report != null || diagnosis.error != null) SectionTitle(stringResource(R.string.overview_suspects)) {
             if (diagnosis.report != null) TextButton(onClick = onAllSuspects) { Text(stringResource(R.string.overview_all)) }
         }
         val error = diagnosis.error
         when {
             error != null -> ErrorState(error.asString(), vm::analyze, onReport, onSetup = onSetup.takeIf { !status.canDiagnose })
-            diagnosis.firstLoad -> LoadingSkeleton(cards = 1)
-            diagnosis.report == null -> AppCard { Hint(stringResource(R.string.overview_suspects_locked)) }
+            diagnosis.report == null -> if (status.canDiagnose) LoadingSkeleton(cards = 1)
             diagnosis.suspects.isEmpty() -> AppCard(tone = MaterialTheme.status.ok) {
                 Text(stringResource(R.string.suspects_none_title), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(R.string.suspects_none_text), style = MaterialTheme.typography.bodySmall)
@@ -98,7 +98,7 @@ fun OverviewScreen(
         SectionTitle(
             stringResource(
                 if (s.plugged != null) R.string.live_chart_title_charging else R.string.live_chart_title,
-                samples.size * 2 / 60,
+                (samples.size * 2 / 60).coerceAtLeast(1),
             ),
         )
         // Przy ładowaniu prąd jest ujemny: z minY = 0 wykres byłby płaską linią na zerze

@@ -378,7 +378,7 @@
     <string name="value_doze_normal">not exempt</string>
 
     <!-- Przegląd -->
-    <string name="health_now_title">Battery health now</string>
+    <string name="health_now_title">Battery right now</string>
     <string name="health_now_ok">OK</string>
     <string name="health_now_warn">Watch</string>
     <string name="health_now_bad">Critical</string>
@@ -394,7 +394,6 @@
     <string name="pill_shizuku_off">Shizuku off</string>
     <string name="overview_suspects">Top suspects now</string>
     <string name="overview_all">Show all</string>
-    <string name="overview_suspects_locked">Finish the setup to see which apps drain the battery.</string>
     <string name="live_process_sub">pid %1$d · user %2$.1f%% · kernel %3$.1f%%</string>
     <string name="live_battery_empty">The system hasn\'t assigned usage to any app yet. Unplug the phone and use it for a while.</string>
 

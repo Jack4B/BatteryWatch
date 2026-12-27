@@ -396,7 +396,6 @@
     <string name="pill_shizuku_off">Shizuku wyłączone</string>
     <string name="overview_suspects">Top podejrzani teraz</string>
     <string name="overview_all">Pokaż wszystkie</string>
-    <string name="overview_suspects_locked">Dokończ konfigurację, aby zobaczyć, które aplikacje zużywają baterię.</string>
     <string name="live_process_sub">pid %1$d · aplikacja %2$.1f%% · jądro %3$.1f%%</string>
     <string name="live_battery_empty">System nie przypisał jeszcze zużycia żadnej aplikacji. Odłącz telefon od ładowarki i poużywaj go chwilę.</string>
 

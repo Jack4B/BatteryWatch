@@ -36,7 +36,7 @@ data class DeviceStatus(
     val restricted: Set<String>? = null,
 ) {
     /** Diagnoza ma skąd czytać: własne uprawnienia albo Shizuku. */
-    val canDiagnose get() = permissions?.allAdbGranted == true || shizuku.granted
+    val canDiagnose get() = permissions?.canReadStats == true || shizuku.granted
 }
 
 /** Wspólny dla wszystkich ekranów stan telefonu. Odczyty idą poza wątkiem głównym. */

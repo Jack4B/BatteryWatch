@@ -162,17 +162,17 @@ fun AppRoot(tabRequest: StateFlow<Int?>, onTabHandled: () -> Unit) {
             },
         ) { padding ->
             AnimatedContent(
-                targetState = overlay to tab,
+                targetState = overlay?.name ?: MainTab.entries[tab].name,
                 modifier = Modifier.padding(padding).fillMaxSize(),
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "screen",
-            ) { (o, t) ->
+            ) { screen ->
                 // Pozycja przewijania i filtry zakładki zostają po powrocie
-                savedTabs.SaveableStateProvider(o?.name ?: MainTab.entries[t].name) {
-                    when (o) {
-                        Overlay.SETUP -> SetupScreen(onDone = { overlay = null })
-                        Overlay.REPORT -> ReportScreen(report)
-                        null -> when (MainTab.entries[t]) {
+                savedTabs.SaveableStateProvider(screen) {
+                    when (screen) {
+                        Overlay.SETUP.name -> SetupScreen(onDone = { overlay = null })
+                        Overlay.REPORT.name -> ReportScreen(report)
+                        else -> when (MainTab.valueOf(screen)) {
                             MainTab.OVERVIEW -> OverviewScreen(apps::open, { tab = MainTab.DIAGNOSIS.ordinal }, onSetup, onReport)
                             MainTab.DIAGNOSIS -> DiagnosisScreen(apps::open, { pending = it }, onSetup, onReport)
                             MainTab.MANAGE -> ManageScreen(apps, onSetup)
@@ -183,7 +183,7 @@ fun AppRoot(tabRequest: StateFlow<Int?>, onTabHandled: () -> Unit) {
                 }
             }
         }
-        sheet?.let { AppDetailSheet(it, apps, onSetup) }
+        sheet?.let { AppDetailSheet(it, apps, snackbar, onSetup) }
         ConfirmDialog(pending, onConfirm = { apps.run(it) }, onDismiss = { pending = null })
         if (crash && overlay != Overlay.REPORT) AlertDialog(
             onDismissRequest = report::dismissCrash,

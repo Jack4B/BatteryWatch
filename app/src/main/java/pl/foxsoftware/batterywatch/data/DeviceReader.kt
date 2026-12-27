@@ -44,6 +44,8 @@ data class PermissionStatus(
     val writeSettings: Boolean,
     val usageStats: Boolean,
 ) {
+    /** Tyle wystarcza do odczytu batterystats; zapis ustawień to osobna sprawa. */
+    val canReadStats get() = dump && batteryStats && usageStats
     val allAdbGranted get() = dump && batteryStats && writeSecureSettings && usageStats
 
     /** Nazwy brakujących uprawnień nadawanych przez ADB (lub Shizuku), do komunikatu. */

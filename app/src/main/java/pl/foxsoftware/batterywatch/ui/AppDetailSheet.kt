@@ -1,6 +1,7 @@
 package pl.foxsoftware.batterywatch.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -45,18 +48,22 @@ private enum class SheetConfirm { STRONG, FORCE_STOP, WAKE_LOCK }
 /** Karta aplikacji: dlaczego zżera baterię i co można z nią zrobić. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppDetailSheet(state: AppSheetState, vm: AppsViewModel, onSetup: () -> Unit) {
+fun AppDetailSheet(state: AppSheetState, vm: AppsViewModel, snackbar: SnackbarHostState, onSetup: () -> Unit) {
     ModalBottomSheet(onDismissRequest = vm::close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 24.dp)) {
-            Header(state)
-            Why(state)
-            Controls(state, vm, onSetup)
-            if (state.changes.isNotEmpty()) {
-                Heading(stringResource(R.string.sheet_changes))
-                state.changes.forEach { KeyValueRow(it.title().asString(), "", it.values().asString()) }
-                OutlinedButton(onClick = { vm.undo(state.changes.map { it.id }) }) { Text(stringResource(R.string.undo_app)) }
+        Box {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 24.dp)) {
+                Header(state)
+                Why(state)
+                Controls(state, vm, onSetup)
+                if (state.changes.isNotEmpty()) {
+                    Heading(stringResource(R.string.sheet_changes))
+                    state.changes.forEach { KeyValueRow(it.title().asString(), "", it.values().asString()) }
+                    OutlinedButton(onClick = { vm.undo(state.changes.map { it.id }) }) { Text(stringResource(R.string.undo_app)) }
+                }
+                state.usage?.let { Usage(state, it) }
             }
-            state.usage?.let { Usage(state, it) }
+            // Arkusz to osobne okno i zasłania Snackbar ekranu, a „Cofnij” ma być widoczne od razu po zmianie
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
     }
 }

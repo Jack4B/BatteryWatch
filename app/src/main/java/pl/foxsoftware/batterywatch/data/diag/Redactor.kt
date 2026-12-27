@@ -26,6 +26,7 @@ class Redactor(secrets: Collection<String> = emptyList()) {
     }
 
     private companion object {
+        // Uwaga na silnik Androida (ICU): „[:” w klasie znaków otwiera klasę POSIX, czego JVM w testach nie pokaże.
         // Kolejność ma znaczenie: MAC przed IPv6, konto w tagu *sync* przed e-mailem
         val rules: List<Pair<Regex, String>> = listOf(
             // "*sync*/gmail-ls/com.google/jan@example.com" albo nazwa konta bez małpy
@@ -36,7 +37,7 @@ class Redactor(secrets: Collection<String> = emptyList()) {
             Regex("""[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+""") to "<email>",
             // SSID w cudzysłowie może mieć spacje; bez cudzysłowu kończy go przecinek albo koniec linii
             Regex("""(?i)\b((?:wifi_?)?ssid\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;})]+)""") to "$1<ssid>",
-            Regex("""(?i)(?<![0-9a-f:])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f:])""") to "<mac>",
+            Regex("""(?i)(?<![0-9a-f:])(?:[0-9a-f]{2}[-:]){5}[0-9a-f]{2}(?![0-9a-f:])""") to "<mac>",
             Regex("""(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.]\d|\d)""") to "<ip>",
             Regex("""(?i)(?<![\w:.])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![\w:])""") to "<ip>",
             Regex("""(?i)(?<![\w:.])(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5})?(?![\w:])""") to "<ip>",

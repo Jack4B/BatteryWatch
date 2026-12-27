@@ -128,6 +128,20 @@ class DiagnosticsTest {
         assertTrue("stderr skrócony", e.length < 1_500)
     }
 
+    @Test
+    fun repeatedFailureDoesNotFloodTheLog() {
+        val rec = DiagnosticsRecorder(tmp.newFolder(), redactor)
+        Diag.recorder = rec
+        try {
+            repeat(150) { Diag.shell("dumpsys repeated", null, "Service unavailable") }
+        } finally {
+            Diag.recorder = null
+        }
+        val e = rec.entries()
+        assertEquals("wystąpienia 1, 10 i 100", 3, e.size)
+        assertTrue("(×100)" in e.last())
+    }
+
     // --- awaria ---
 
     @Test
