@@ -18,6 +18,7 @@ import pl.foxsoftware.batterywatch.data.dumps.JobStats
 import pl.foxsoftware.batterywatch.data.dumps.LiveWakeLock
 import pl.foxsoftware.batterywatch.data.dumps.PowerDump
 import pl.foxsoftware.batterywatch.data.dumps.RunningService
+import pl.foxsoftware.batterywatch.domain.BatteryAlert
 import pl.foxsoftware.batterywatch.domain.Change
 import pl.foxsoftware.batterywatch.domain.ChangeKind
 import pl.foxsoftware.batterywatch.domain.DeepSignals
@@ -29,9 +30,13 @@ import pl.foxsoftware.batterywatch.domain.ChargingAnalyzer
 import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
 import pl.foxsoftware.batterywatch.domain.FindingsEngine
 import pl.foxsoftware.batterywatch.domain.FixAction
+import pl.foxsoftware.batterywatch.domain.NightSummary
 import pl.foxsoftware.batterywatch.domain.Txt
+import pl.foxsoftware.batterywatch.domain.message
+import pl.foxsoftware.batterywatch.notify.message
 import pl.foxsoftware.batterywatch.domain.resolve
 import java.io.File
+import java.time.LocalDate
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -184,11 +189,26 @@ class TranslationsTest {
     }
 
     @Test
+    fun alertsRenderInAllLanguages() {
+        val night = NightSummary(LocalDate.of(2026, 12, 27), 6.4, 7.0, 3, false)
+        val change = Change(1, ChangeKind.SYSTEM, "screen_off_timeout", "", "60000", "30000", 1)
+        val alerts = listOf(
+            BatteryAlert.FastDrain(3.5), BatteryAlert.Hot(46.0), BatteryAlert.WontLastNight(20, 4), BatteryAlert.WontLastNight(8, 0),
+            BatteryAlert.SettingChanged(listOf(change)), BatteryAlert.Night(night, null), BatteryAlert.Night(night, 1.4),
+        )
+        assertRenders((alerts.map { it.message(listOf("Życie", "Mapy")) } + summary(maxTempC = 41.0).message()).flatMap { it.toList() })
+        assertEquals("Ostatnia noc: −6% w 7h 0min", render(alerts[5].message().first, "pl"))
+        assertEquals("Bez winnych zostaje sama wskazówka", "Dotknij, aby zobaczyć diagnozę.", render(alerts[0].message().second, "pl"))
+    }
+
+    @Test
     fun changesRenderInAllLanguages() {
         val changes = listOf(
             Change(1, ChangeKind.APP_OP, "com.a", "WAKE_LOCK", "default", "ignore", 1), Change(2, ChangeKind.BUCKET, "com.a", "", "10", "40", 1),
             Change(3, ChangeKind.DOZE, "com.a", "", Change.LISTED, Change.NOT_LISTED, 1), Change(4, ChangeKind.WIFI_SCAN, "wifi_scan", "", "enabled", "disabled", 1),
             Change(5, ChangeKind.GLOBAL, "ble_scan_always_enabled", "", null, "0", 1), Change(6, ChangeKind.SYSTEM, "screen_off_timeout", "", "600000", "", 1),
+            Change(7, ChangeKind.NET, "com.a", "", "unrestricted", "blocked", 1), Change(8, ChangeKind.SECURE, "doze_always_on", "", "1", "0", 1),
+            Change(9, ChangeKind.GLOBAL, "low_power_trigger_level", "", null, "20", 1), Change(10, ChangeKind.GLOBAL, "low_power_trigger_level", "", "20", "0", 1),
         )
         assertRenders(changes.flatMap { listOf(it.title(), it.values()) })
         assertEquals("Blokowanie snu telefonu", render(changes[0].title(), "pl"))

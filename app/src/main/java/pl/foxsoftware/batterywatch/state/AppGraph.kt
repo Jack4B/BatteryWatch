@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import pl.foxsoftware.batterywatch.BatteryWatchApp
+import pl.foxsoftware.batterywatch.data.AlertPrefs
 import pl.foxsoftware.batterywatch.data.AppNames
 import pl.foxsoftware.batterywatch.data.AppRolesReader
 import pl.foxsoftware.batterywatch.data.ChargingDb
@@ -24,6 +25,7 @@ import pl.foxsoftware.batterywatch.data.diag.Diag
 import pl.foxsoftware.batterywatch.domain.ActionExecutor
 import pl.foxsoftware.batterywatch.domain.AppController
 import pl.foxsoftware.batterywatch.domain.ChangeLog
+import pl.foxsoftware.batterywatch.notify.AlertNotifier
 import pl.foxsoftware.batterywatch.update.Updater
 
 /**
@@ -47,6 +49,9 @@ class AppGraph(app: Application) {
     val historyDb by lazy { HistoryDb(app) }
     val chargingDb by lazy { ChargingDb(app) }
 
+    val alertPrefs by lazy { AlertPrefs(app) }
+    val alerts by lazy { AlertNotifier(app, alertPrefs, historyDb, changeLog, reader, names) }
+
     val reader by lazy { DeviceReader(app) }
     val names by lazy { AppNames(app) }
     private val roles by lazy { AppRolesReader(app) }
@@ -54,13 +59,13 @@ class AppGraph(app: Application) {
     val changeLog by lazy { ChangeLog(PrefsChangeStore(app)) }
     val apps by lazy {
         // Role czytane tuż przed zmianą: domyślny telefon czy klawiatura mogły się zmienić od ostatniej analizy
-        AppController(ShizukuShell, changeLog) { pkg -> names.protection(pkg, roles.read()) }
+        AppController(ShizukuShell, changeLog, names::uidOf) { pkg -> names.protection(pkg, roles.read()) }
     }
     val executor by lazy { ActionExecutor(app, ShizukuShell, changeLog, apps, names::nameOf, reader::wifiScanAlways) }
 
     val status by lazy { StatusRepository(app, reader, scope) }
     val analysis by lazy {
-        AnalysisRepository(reader, names, roles, SignalsCollector(), trusted, PlanPrefs(app), status, scope)
+        AnalysisRepository(reader, names, roles, SignalsCollector(), trusted, PlanPrefs(app), status, ShizukuShell, scope)
     }
     val presets by lazy {
         Presets(

@@ -27,6 +27,7 @@ import pl.foxsoftware.batterywatch.data.TrustedApps
 import pl.foxsoftware.batterywatch.data.diag.Diag
 import pl.foxsoftware.batterywatch.domain.BatteryCapacity
 import pl.foxsoftware.batterywatch.domain.DeepSignals
+import pl.foxsoftware.batterywatch.data.CommandShell
 import pl.foxsoftware.batterywatch.domain.DrainSuspectsEngine
 import pl.foxsoftware.batterywatch.domain.Finding
 import pl.foxsoftware.batterywatch.domain.FindingsEngine
@@ -64,6 +65,7 @@ class AnalysisRepository(
     private val trusted: TrustedApps,
     private val planPrefs: PlanPrefs,
     private val status: StatusRepository,
+    private val shell: CommandShell,
     private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(DiagnosisState())
@@ -93,6 +95,22 @@ class AnalysisRepository(
     fun analyze() {
         if (job?.isActive == true) return
         job = scope.launch { run() }
+    }
+
+    /**
+     * Zeruje statystyki systemu, żeby od razu zmierzyć skutek zmian, bez czekania na pełne ładowanie.
+     * Nie da się tego cofnąć, więc najpierw świeża analiza zapisuje wynik do porównania „przed i po”.
+     */
+    @Synchronized
+    fun startNewMeasurement(onDone: (Boolean) -> Unit) {
+        if (job?.isActive == true) return
+        job = scope.launch {
+            run()
+            // Bez zapisanego wyniku nie kasujemy danych, z których powstał
+            val ok = _state.value.error == null && shell.run("dumpsys batterystats --reset").let { it.ok && "reset" in it.output.lowercase() }
+            if (ok) run()
+            onDone(ok)
+        }
     }
 
     private suspend fun run() {

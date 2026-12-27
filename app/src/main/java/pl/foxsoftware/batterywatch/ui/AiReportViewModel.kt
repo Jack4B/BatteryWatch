@@ -17,6 +17,7 @@ import pl.foxsoftware.batterywatch.data.HistoryDb
 import pl.foxsoftware.batterywatch.domain.AiChange
 import pl.foxsoftware.batterywatch.domain.AiReport
 import pl.foxsoftware.batterywatch.domain.AiReportInput
+import pl.foxsoftware.batterywatch.domain.BatteryInsights
 import pl.foxsoftware.batterywatch.domain.HistoryAnalyzer
 import pl.foxsoftware.batterywatch.domain.resolve
 import pl.foxsoftware.batterywatch.domain.txt
@@ -65,6 +66,7 @@ class AiReportViewModel(app: Application) : GraphViewModel(app) {
         val device = graph.reader.snapshot()
         val now = System.currentTimeMillis()
         val charger = graph.reader.charger()
+        val samples = graph.historyDb.since(now - HistoryDb.RETENTION_DAYS * 86_400_000L)
         val input = AiReportInput(
             appVersion = graph.diagnostics.version,
             phone = "${Build.MANUFACTURER} ${Build.MODEL}",
@@ -77,7 +79,8 @@ class AiReportViewModel(app: Application) : GraphViewModel(app) {
             capacityMah = d.capacityMah, stateOfHealthPct = charger.stateOfHealthPct, cycleCount = charger.cycleCount,
             restricted = s.restricted, trusted = graph.trusted.packages.value, protection = d.protection,
             changes = graph.changeLog.changes.value.map { c -> AiChange(c.packageName?.let(graph.names::nameOf), c.timestamp, c.title(), c.values(), c.overridden(device)) },
-            days = HistoryAnalyzer.daily(graph.historyDb.since(now - HistoryDb.RETENTION_DAYS * 86_400_000L)),
+            days = HistoryAnalyzer.daily(samples),
+            nights = BatteryInsights.nights(samples, now),
             sessions = graph.chargingDb.sessions(limit = 5),
             userId = Process.myUid() / 100_000,
             resetBelowFull = d.resetBelowFull,

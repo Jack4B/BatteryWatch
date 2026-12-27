@@ -8,8 +8,11 @@ import org.junit.Test
 import pl.foxsoftware.batterywatch.domain.Change
 import pl.foxsoftware.batterywatch.domain.ChangeKind
 import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
+import pl.foxsoftware.batterywatch.domain.FixAction
+import pl.foxsoftware.batterywatch.domain.PowerSetting
 import pl.foxsoftware.batterywatch.domain.SavedState
 import pl.foxsoftware.batterywatch.domain.ChangeLog
+import pl.foxsoftware.batterywatch.domain.Txt
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
@@ -54,6 +57,16 @@ class ChangeLogTest {
         // Użytkownik ustawił w Ustawieniach 2 minuty
         log.record(ChangeKind.SYSTEM, "screen_off_timeout", "", "120000", "30000")
         assertEquals("120000", log.changes.value.single().before)
+    }
+
+    @Test
+    fun setAgainKeepsTheOriginalState() {
+        val log = ChangeLog(MemoryStore())
+        val c = log.record(ChangeKind.GLOBAL, PowerSetting.SAVER_LEVEL, "", null, "20")
+        assertEquals(FixAction.SetGlobal(PowerSetting.SAVER_LEVEL, 20, Txt.Raw("x")), PowerSetting.again(c, Txt.Raw("x")))
+        // Coś innego ustawiło 5, a użytkownik wybrał „Ustaw ponownie”
+        log.record(ChangeKind.GLOBAL, PowerSetting.SAVER_LEVEL, "", "5", "20", again = true)
+        assertEquals("cofnięcie wraca do braku wartości", null, log.changes.value.single().before)
     }
 
     @Test
@@ -107,6 +120,10 @@ class ChangeLogTest {
         assertEquals("1", change(ChangeKind.GLOBAL, SavedState.BLE_SCAN, "0").overriddenBy(DeviceSnapshot(bleScanAlways = true)))
         assertEquals("enabled", change(ChangeKind.WIFI_SCAN, SavedState.WIFI_SCAN_KEY, "disabled").overriddenBy(DeviceSnapshot(wifiScanAlways = true)))
         assertEquals(null, change(ChangeKind.WIFI_SCAN, SavedState.WIFI_SCAN_KEY, "disabled").overriddenBy(DeviceSnapshot(wifiScanAlways = false)))
+        val aod = PowerSetting.ALWAYS_ON_DISPLAY
+        assertEquals("1", change(ChangeKind.SECURE, aod.key, "0").overriddenBy(DeviceSnapshot(power = mapOf(aod to true))))
+        assertEquals("nieznany stan", null, change(ChangeKind.SECURE, aod.key, "0").overriddenBy(DeviceSnapshot()))
+        assertEquals("15", change(ChangeKind.GLOBAL, PowerSetting.SAVER_LEVEL, "20").overriddenBy(DeviceSnapshot(saverLevel = 15)))
         assertEquals(null, change(ChangeKind.BUCKET, "com.example.a", "40").overriddenBy(DeviceSnapshot(screenOffTimeoutMs = 1)))
     }
 }

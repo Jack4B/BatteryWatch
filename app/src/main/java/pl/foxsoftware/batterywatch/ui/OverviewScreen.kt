@@ -3,6 +3,7 @@ package pl.foxsoftware.batterywatch.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,8 +39,11 @@ import pl.foxsoftware.batterywatch.R
 import pl.foxsoftware.batterywatch.data.LiveBattery
 import pl.foxsoftware.batterywatch.data.dumps.DeviceIdle
 import pl.foxsoftware.batterywatch.domain.BatteryCapacity
+import pl.foxsoftware.batterywatch.domain.ChartScale
 import pl.foxsoftware.batterywatch.domain.FindingsEngine
+import pl.foxsoftware.batterywatch.domain.Forecast
 import pl.foxsoftware.batterywatch.domain.Suspect
+import pl.foxsoftware.batterywatch.domain.TimePoint
 import pl.foxsoftware.batterywatch.overlay.OverlayField
 import pl.foxsoftware.batterywatch.state.AnalysisRepository
 import pl.foxsoftware.batterywatch.state.DiagnosisState
@@ -51,18 +55,20 @@ import kotlin.math.abs
 
 @Composable
 fun OverviewScreen(
-    onApp: (Int) -> Unit, onAllSuspects: () -> Unit, onSetup: () -> Unit, onReport: () -> Unit,
+    onApp: (Int) -> Unit, onAllSuspects: () -> Unit, onSetup: () -> Unit, onReport: () -> Unit, onHistory: () -> Unit,
     vm: OverviewViewModel = viewModel(),
 ) {
     val samples by vm.live.collectAsState()
     val diagnosis by vm.diagnosis.collectAsState()
     val status by vm.status.collectAsState()
     val doze by vm.doze.collectAsState()
+    val day by vm.day.collectAsState()
 
     // Odświeżanie tylko, gdy ten ekran jest widoczny (w tle i przy zgaszonym ekranie pętle stoją)
     RepeatWhileVisible(2_000) { vm.sampleLive() }
     RepeatWhileVisible(10_000) { vm.refreshCpu() }
     RepeatWhileVisible(15_000) { vm.refreshDoze() }
+    RepeatWhileVisible(60_000) { vm.refreshDay() }
     LaunchedEffect(status.canDiagnose) { if (status.canDiagnose && diagnosis.report == null && diagnosis.error == null) vm.analyze() }
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.screen)) {
@@ -71,7 +77,7 @@ fun OverviewScreen(
             LoadingSkeleton()
             return@Column
         }
-        HealthCard(s, samples, diagnosis, doze, status.shizuku, onSetup)
+        HealthCard(s, samples, diagnosis, doze, day.forecast, status.shizuku, onSetup)
         if (status.permissions != null && !status.canDiagnose) SetupCard(onSetup, Modifier.padding(top = Spacing.gap))
 
         // Bez dostępu do statystyk zamiast listy jest karta konfiguracji powyżej
@@ -94,6 +100,11 @@ fun OverviewScreen(
             }
         }
 
+        SectionTitle(stringResource(R.string.overview_day)) {
+            TextButton(onClick = onHistory) { Text(stringResource(R.string.tab_history)) }
+        }
+        TimeChart(day.level, day.from, day.to, stringResource(R.string.ch_level), { "%.0f%%".format(it) }, range = 0f..100f)
+
         // Na ładowarce wykres pokazuje głównie prąd ładowania (wartości ujemne), więc „Pobór” byłby mylący
         SectionTitle(
             stringResource(
@@ -101,9 +112,13 @@ fun OverviewScreen(
                 (samples.size * 2 / 60).coerceAtLeast(1),
             ),
         )
-        // Przy ładowaniu prąd jest ujemny: z minY = 0 wykres byłby płaską linią na zerze
-        val currents = samples.map { it.dischargeMa.toFloat() }
-        LineChart(currents, minY = if (currents.any { it < 0f }) null else 0f, caption = stringResource(R.string.live_every_2s))
+        val unit = "%.0f mA"
+        TimeChart(
+            // Przerwa w odczytach (inny ekran, zgaszony telefon) urywa linię
+            ChartScale.segments(samples.map { TimePoint(it.timestamp, abs(it.dischargeMa).toFloat()) }, 10_000),
+            samples.first().timestamp, s.timestamp, stringResource(if (s.plugged != null) R.string.live_charge_current else R.string.live_draw),
+            { unit.format(it) }, fromZero = true, minSpan = 200f,
+        )
         Hint(stringResource(R.string.live_note), Modifier.padding(top = Spacing.tiny, bottom = Spacing.gap))
         OverlayCard(vm)
         ProcessesSection(vm, diagnosis)
@@ -113,7 +128,7 @@ fun OverviewScreen(
 /** „Bateria teraz”: poziom, prąd, moc, temperatura, Doze i Shizuku w jednej karcie. */
 @Composable
 private fun HealthCard(
-    s: LiveBattery, samples: List<LiveBattery>, diagnosis: DiagnosisState, doze: DeviceIdle?, shizuku: ShizukuState, onSetup: () -> Unit,
+    s: LiveBattery, samples: List<LiveBattery>, diagnosis: DiagnosisState, doze: DeviceIdle?, forecast: Forecast?, shizuku: ShizukuState, onSetup: () -> Unit,
 ) {
     val colors = MaterialTheme.status
     val offRate = diagnosis.report?.takeIf { it.screenOffTimeMs >= AnalysisRepository.MIN_SCREEN_OFF_FOR_RATE_MS }?.screenOffPctPerHour
@@ -130,14 +145,22 @@ private fun HealthCard(
             Text(stringResource(R.string.health_now_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Pill(stringResource(verdict), tone)
         }
-        Row(Modifier.padding(top = Spacing.small), verticalAlignment = Alignment.Bottom) {
-            Text("${s.levelPct}%", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(Spacing.gap))
-            Column(Modifier.weight(1f).padding(bottom = 6.dp)) {
+        Row(Modifier.padding(top = Spacing.small), verticalAlignment = Alignment.CenterVertically) {
+            LevelRing(s.levelPct, if (s.levelPct <= 15 && s.plugged == null) colors.critical.color else MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(Spacing.card))
+            Column(Modifier.weight(1f)) {
                 Text(
                     plugLabel(s.plugged)?.let { stringResource(R.string.live_charging_via, it) } ?: stringResource(R.string.live_on_battery),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleMedium,
                 )
+                // Doba historii mówi więcej niż prąd z ostatnich sekund, na który wpływa sam ten ekran
+                forecast?.let {
+                    val at = DateUtils.formatDateTime(
+                        LocalContext.current, it.emptyAt, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY,
+                    )
+                    Text(stringResource(R.string.forecast, at), style = MaterialTheme.typography.bodyMedium)
+                    Hint(stringResource(R.string.forecast_rate, it.pctPerHour))
+                }
                 offRate?.let { Hint(stringResource(R.string.plan_rate_now, it)) }
             }
         }
@@ -158,7 +181,7 @@ private fun HealthCard(
             Reading(stringResource(R.string.reading_power), s.powerMw?.let { "%.2f W".format(abs(it) / 1000) } ?: "–", Modifier.weight(1f))
             Reading(stringResource(R.string.temperature), "%.1f °C".format(s.temperatureC), Modifier.weight(1f))
         }
-        if (rate != null && rate > 0.1) {
+        if (forecast == null && rate != null && rate > 0.1) {
             Hint(stringResource(R.string.health_now_rate, rate, s.levelPct / rate), Modifier.padding(bottom = Spacing.small))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.small), itemVerticalAlignment = Alignment.CenterVertically) {

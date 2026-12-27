@@ -27,7 +27,6 @@ import pl.foxsoftware.batterywatch.domain.Suspect
 import pl.foxsoftware.batterywatch.domain.txt
 import pl.foxsoftware.batterywatch.R
 import pl.foxsoftware.batterywatch.state.DeviceStatus
-import pl.foxsoftware.batterywatch.update.UpdateState
 
 /** Karta jednej aplikacji. */
 data class AppSheetState(
@@ -61,7 +60,6 @@ data class ManageState(
 class AppsViewModel(app: Application) : GraphViewModel(app) {
 
     val busy: StateFlow<Boolean> = graph.actions.busy
-    val dynamicColor: StateFlow<Boolean> = graph.uiPrefs.dynamicColor
 
     private val selectedUid = MutableStateFlow<Int?>(null)
 
@@ -136,6 +134,8 @@ class AppsViewModel(app: Application) : GraphViewModel(app) {
 
     fun setOp(pkg: String, op: BackgroundOp, allowed: Boolean) = step(pkg) { graph.apps.setOp(pkg, op, allowed) }
 
+    fun setBackgroundData(pkg: String, allowed: Boolean) = step(pkg) { graph.apps.setBackgroundData(pkg, allowed) }
+
     private fun step(pkg: String, block: suspend () -> StepResult) =
         graph.actions.launch { graph.executor.outcome(pkg, block()) }
 
@@ -154,18 +154,5 @@ class AppsViewModel(app: Application) : GraphViewModel(app) {
 
     fun run(action: FixAction) = graph.actions.run(action)
 
-    val updates: StateFlow<UpdateState> = graph.updater.state
-
-    fun setUpdates(on: Boolean) = graph.updater.setEnabled(on)
-
-    /** W zakresie procesu, a nie ekranu: przejście na inną zakładkę nie przerywa pobierania. */
-    fun checkUpdates() {
-        graph.scope.launch { graph.updater.check() }
-    }
-
-    fun installUpdate() {
-        graph.scope.launch { graph.updater.install() }
-    }
-
-    fun setDynamicColor(on: Boolean) = graph.uiPrefs.setDynamicColor(on)
+    fun setAgain(change: Change) = graph.actions.setAgain(change, change.title())
 }

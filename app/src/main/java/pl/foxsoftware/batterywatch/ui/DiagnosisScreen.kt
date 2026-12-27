@@ -91,6 +91,7 @@ fun DiagnosisScreen(
     var page by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var showInfo by rememberSaveable { mutableStateOf(false) }
+    var confirmMeasure by rememberSaveable { mutableStateOf(false) }
     var confirmAll by remember { mutableStateOf<List<FixAction>?>(null) }
     var batch by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(status.canDiagnose) { if (status.canDiagnose) vm.analyzeIfNeeded() }
@@ -138,7 +139,10 @@ fun DiagnosisScreen(
             when (DiagnosisPage.entries[page]) {
                 DiagnosisPage.SUSPECTS -> suspects(state, status, busy, onApp, onSetup, onBatch = { batch = true })
                 DiagnosisPage.PLAN -> plan?.let { p ->
-                    repairPlan(p, state.previousCycle, status.restricted.orEmpty(), showInfo, { showInfo = !showInfo }, onAction, vm::setMarkedDone, onAi, onPreset) {
+                    repairPlan(p, state.previousCycle, status.restricted.orEmpty(), showInfo, { showInfo = !showInfo }, onAction, vm::setMarkedDone, onAi, onPreset,
+                        onMeasure = { confirmMeasure = true }.takeIf { status.shizuku.granted },
+                        busy = state.loading,
+                    ) {
                         confirmAll = p.safeActions
                     }
                 }
@@ -147,6 +151,10 @@ fun DiagnosisScreen(
             item(key = "end") { Text("", Modifier.padding(bottom = Spacing.gap)) }
         }
     }
+    if (confirmMeasure) SimpleDialog(
+        stringResource(R.string.measure_confirm_title), stringResource(R.string.measure_confirm_text), stringResource(R.string.measure_start),
+        vm::startNewMeasurement, { confirmMeasure = false },
+    )
     confirmAll?.let { actions ->
         val list = actions.map { "• " + it.label.asString() }.joinToString("\n")
         SimpleDialog(
@@ -203,7 +211,8 @@ private fun LazyListScope.suspects(
 
 private fun LazyListScope.repairPlan(
     plan: RepairPlan, previous: PreviousCycle?, restricted: Set<String>, showInfo: Boolean, onToggleInfo: () -> Unit,
-    onAction: (FixAction) -> Unit, onMark: (String, Boolean) -> Unit, onAi: () -> Unit, onPreset: () -> Unit, onApplyAll: () -> Unit,
+    onAction: (FixAction) -> Unit, onMark: (String, Boolean) -> Unit, onAi: () -> Unit, onPreset: () -> Unit,
+    onMeasure: (() -> Unit)?, busy: Boolean, onApplyAll: () -> Unit,
 ) {
     item(key = "plan") { PlanHeader(plan, previous, onApplyAll) }
     item(key = "ai") {
@@ -214,6 +223,13 @@ private fun LazyListScope.repairPlan(
                 OutlinedButton(onClick = onAi) { Text(stringResource(R.string.ai_open)) }
                 OutlinedButton(onClick = onPreset) { Text(stringResource(R.string.preset_open)) }
             }
+        }
+    }
+    if (onMeasure != null) item(key = "measure") {
+        AppCard(Modifier.padding(bottom = Spacing.small)) {
+            Text(stringResource(R.string.measure_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.measure_text), Modifier.padding(top = Spacing.tiny), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = onMeasure, Modifier.padding(top = Spacing.small), enabled = !busy) { Text(stringResource(R.string.measure_start)) }
         }
     }
     if (plan.steps.isEmpty()) item(key = "plan_empty") {

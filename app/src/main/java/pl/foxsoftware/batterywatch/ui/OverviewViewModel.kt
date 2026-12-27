@@ -22,6 +22,11 @@ import pl.foxsoftware.batterywatch.data.dumps.DeviceIdle
 import pl.foxsoftware.batterywatch.data.dumps.DeviceIdleParser
 import pl.foxsoftware.batterywatch.domain.Txt
 import pl.foxsoftware.batterywatch.domain.txt
+import pl.foxsoftware.batterywatch.data.Sample
+import pl.foxsoftware.batterywatch.domain.BatteryInsights
+import pl.foxsoftware.batterywatch.domain.Forecast
+import pl.foxsoftware.batterywatch.domain.HistoryAnalyzer
+import pl.foxsoftware.batterywatch.domain.TimePoint
 import pl.foxsoftware.batterywatch.overlay.OverlayField
 import pl.foxsoftware.batterywatch.overlay.OverlayPrefs
 import pl.foxsoftware.batterywatch.overlay.OverlayService
@@ -34,6 +39,8 @@ import pl.foxsoftware.batterywatch.state.DiagnosisState
  */
 data class CpuState(val info: CpuInfo? = null, val error: Txt? = null, val unavailable: Boolean = false)
 
+data class DayState(val level: List<List<TimePoint>> = emptyList(), val from: Long = 0, val to: Long = 0, val forecast: Forecast? = null)
+
 /** Przegląd: bateria teraz, najwięksi podejrzani, procesy i pływająca nakładka. */
 class OverviewViewModel(app: Application) : GraphViewModel(app) {
 
@@ -42,6 +49,23 @@ class OverviewViewModel(app: Application) : GraphViewModel(app) {
 
     private val _live = MutableStateFlow<List<LiveBattery>>(emptyList())
     val live: StateFlow<List<LiveBattery>> = _live.asStateFlow()
+
+    private val _day = MutableStateFlow(DayState())
+    /** Ostatnia doba z historii. */
+    val day: StateFlow<DayState> = _day.asStateFlow()
+
+    suspend fun refreshDay() {
+        val now = System.currentTimeMillis()
+        val samples = withContext(Dispatchers.IO) { graph.historyDb.since(now - 24 * 3_600_000L) }
+        val live = withContext(Dispatchers.IO) { graph.reader.live() }
+        // Bieżący odczyt domyka wykres: ostatnia próbka ma do kwadransa
+        val last = Sample(live.timestamp, live.levelPct, live.dischargeMa, live.temperatureC, live.charging, if (live.screenOn) 1.0 else 0.0)
+        val all = samples + last
+        _day.value = DayState(
+            HistoryAnalyzer.series(all) { it.levelPct.toFloat() }, all.first().timestamp, last.timestamp,
+            BatteryInsights.forecast(all, now, live.levelPct, live.plugged != null || live.charging),
+        )
+    }
 
     /** null = jeszcze nie odczytano. */
     private val _cpu = MutableStateFlow<CpuState?>(null)

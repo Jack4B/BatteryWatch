@@ -13,6 +13,8 @@ enum class ChangeKind(val code: String) {
     GLOBAL("global"),
     /** Settings.System. */
     SYSTEM("system"),
+    /** Settings.Secure. */
+    SECURE("secure"),
     /** Stałe skanowanie Wi-Fi: trzyma je moduł Wi-Fi, więc zmienia się poleceniem, a nie ustawieniem. */
     WIFI_SCAN("wifi_scan"),
     /** AppOps; key = pakiet, [Change.detail] = operacja. */
@@ -21,9 +23,11 @@ enum class ChangeKind(val code: String) {
     BUCKET("bucket"),
     /** Wyjątek z Doze dodany przez użytkownika; key = pakiet, wartości [Change.LISTED] / [Change.NOT_LISTED]. */
     DOZE("doze"),
+    /** Dane komórkowe w tle; key = pakiet, wartości z [BackgroundData]. */
+    NET("net"),
     ;
 
-    val aboutApp get() = this == APP_OP || this == BUCKET || this == DOZE
+    val aboutApp get() = this == APP_OP || this == BUCKET || this == DOZE || this == NET
 }
 
 /** Jedna zmiana, którą da się cofnąć. Trzymamy stan sprzed zmiany, a nie gotowe polecenie cofnięcia. */
@@ -46,7 +50,8 @@ data class Change(
         key == SavedState.SCREEN_TIMEOUT -> d.screenOffTimeoutMs?.toString()
         key == SavedState.BRIGHTNESS_MODE -> d.autoBrightness?.let { if (it) "1" else "0" }
         key == SavedState.BLE_SCAN -> d.bleScanAlways?.let { if (it) "1" else "0" }
-        else -> null
+        key == PowerSetting.SAVER_LEVEL -> d.saverLevel?.toString()
+        else -> PowerSetting.of(kind, key)?.let { d.power[it] }?.let { if (it) "1" else "0" }
     }?.takeIf { it != after }
 
     companion object {
@@ -81,13 +86,15 @@ class ChangeLog(private val store: ChangeStore, private val clock: () -> Long = 
      * Zapisuje zmianę. Powtórna zmiana tego samego zachowuje pierwotny stan: cofnięcie wraca do tego,
      * co było przed pierwszą zmianą z tej aplikacji. Wyjątek: gdy ustawienie zmienił w międzyczasie ktoś inny
      * (np. użytkownik w Ustawieniach), punktem powrotu staje się jego wartość.
+     *
+     * @param again ponowne ustawienie wartości, którą ktoś nadpisał: punkt powrotu zostaje pierwotny.
      */
     @Synchronized
-    fun record(kind: ChangeKind, key: String, detail: String, before: String?, after: String): Change {
+    fun record(kind: ChangeKind, key: String, detail: String, before: String?, after: String, again: Boolean = false): Change {
         val old = find(kind, key, detail)
         // Kubełki system zmienia sam, więc tam inna wartość nie znaczy, że wybrał ją użytkownik
         // (a wpisy przeniesione ze starej wersji nie mają zapisanego stanu po zmianie)
-        val keepOld = old != null && (kind == ChangeKind.BUCKET || old.after == before || old.after.isEmpty())
+        val keepOld = old != null && (again || kind == ChangeKind.BUCKET || old.after == before || old.after.isEmpty())
         val change = Change(
             id = old?.id ?: nextId(),
             kind = kind, key = key, detail = detail,

@@ -12,6 +12,7 @@ import pl.foxsoftware.batterywatch.charging.ChargingMonitorService
 import pl.foxsoftware.batterywatch.charging.ChargingTrigger
 import pl.foxsoftware.batterywatch.data.HistoryWorker
 import pl.foxsoftware.batterywatch.domain.txt
+import pl.foxsoftware.batterywatch.notify.Notifications
 import pl.foxsoftware.batterywatch.overlay.OverlayService
 import pl.foxsoftware.batterywatch.state.graph
 import pl.foxsoftware.batterywatch.ui.AppRoot
@@ -28,7 +29,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         HistoryWorker.schedule(this)
         UpdateWorker.schedule(this, graph.updater.state.value.enabled)
-        ChargingMonitorService.createChannels(this)
+        Notifications.createChannels(this)
         // Gdy telefon już się ładuje, wyzwalacz odpali od razu (aplikacja jest na pierwszym planie, więc start usługi jest dozwolony)
         ChargingTrigger.arm(this)
         // Po obrocie ekranu ten sam intent nie może nadpisać zakładki wybranej przez użytkownika

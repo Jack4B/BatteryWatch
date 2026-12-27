@@ -53,6 +53,7 @@ The battery statistics reader, charging monitor, history and repair plan come fr
 | **Setup** | "Missing permissions" banner | step-by-step screen |
 | **Report for AI** | none | your data with ready instructions, to paste into any AI assistant |
 | **Preset from AI** | none | paste the answer, select what to change, apply; a backup is made first |
+| **Notifications** | alerts while charging | also drain, temperature, nights and settings changed outside the app |
 | **Reporting a problem** | by hand | report prepared in the app, personal data removed |
 | **Android 12–15** | no per-app battery use | works |
 
@@ -64,11 +65,12 @@ The full list is in the [changelog](CHANGELOG.md).
 
 ## What's inside
 
-- **Overview**: level, current, power and temperature now, the three biggest suspects, the processes using the most CPU, and an optional floating overlay.
+- **Overview**: level, current, power and temperature now, the last 24 hours with an estimate of how long the battery will last, the three biggest suspects, the processes using the most CPU, and an optional floating overlay.
 - **Diagnosis**: suspects with scores, a repair plan with the estimated gain in %/h, and detailed data with CSV export.
-- **Manage**: every change with undo, phone settings that affect the battery, apps to leave alone, and updates.
+- **Manage**: every change with undo, phone settings that affect the battery, and apps to leave alone.
 - **Charging**: runs only while plugged in. Rate, power, temperature, estimated battery capacity, and alerts at 80–100% or when the phone overheats.
-- **History**: one sample every 15 minutes, kept for 30 days, with separate drain rates for screen on and screen off.
+- **History**: one sample every 15 minutes, kept for 30 days, with separate drain rates for screen on and screen off, and a chart of recent nights.
+- **Notifications**: fast drain with the screen off, a hot phone, a battery that won't last until morning, a setting changed outside the app, and a night summary. Each can be turned off.
 
 ## Installation
 
@@ -91,7 +93,7 @@ Before every change the app saves the previous state, and it changes nothing if 
 phone, SMS, accessibility services, watch apps or core system parts. [More about security](docs/DETAILS.md#security).
 
 **How does it update without an internet permission?**
-A separate process started by Shizuku downloads the file, only from GitHub. You can turn this off under **Manage → Updates**.
+A separate process started by Shizuku downloads the file, only from GitHub. You can turn this off under **Settings → Updates**.
 [How it works](docs/DETAILS.md#updates).
 
 **How do I ask an AI for advice?**
@@ -103,7 +105,7 @@ The answer ends with a preset: copy it, tap **Load preset**, check the list and 
 The phone loses more than 1.5% per hour with the screen off. It rates battery use since the last charge, not the condition of the battery.
 
 **Something is missing on my phone.**
-Check the Setup screen first. If that doesn't help, tap the bug icon at the top: the app prepares a report that you can read and copy.
+Check the Setup screen first. If that doesn't help, open **Settings → Help**: the app prepares a report that you can read and copy.
 
 ## For developers
 

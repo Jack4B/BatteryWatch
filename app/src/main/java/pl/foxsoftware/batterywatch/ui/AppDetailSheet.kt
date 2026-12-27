@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import pl.foxsoftware.batterywatch.R
 import pl.foxsoftware.batterywatch.data.AppUsage
 import pl.foxsoftware.batterywatch.data.dumps.StandbyBucket
+import pl.foxsoftware.batterywatch.domain.BackgroundData
 import pl.foxsoftware.batterywatch.domain.BackgroundOp
 import pl.foxsoftware.batterywatch.domain.FindingsEngine.fmt
 import pl.foxsoftware.batterywatch.domain.RestrictionProfile
@@ -166,6 +167,12 @@ private fun Controls(state: AppSheetState, vm: AppsViewModel, onSetup: () -> Uni
             when {
                 c.dozeUser == true -> OutlinedButton(onClick = { vm.setDozeException(pkg, false) }, enabled = !busy) { Text(stringResource(R.string.action_doze_remove)) }
                 c.dozeSystem -> Hint(stringResource(R.string.fail_system_exception))
+            }
+            c.backgroundData?.let { data ->
+                SwitchRow(
+                    stringResource(R.string.op_background_data), data != BackgroundData.BLOCKED, enabled = !busy,
+                    sub = stringResource(R.string.op_background_data_hint),
+                ) { vm.setBackgroundData(pkg, it) }
             }
             BackgroundOp.entries.forEach { op ->
                 val allowed = c.allowed[op]

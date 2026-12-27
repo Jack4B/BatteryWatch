@@ -42,6 +42,7 @@ import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
 import pl.foxsoftware.batterywatch.domain.FindingsEngine
 import pl.foxsoftware.batterywatch.domain.FindingsEngine.fmt
 import pl.foxsoftware.batterywatch.domain.FixAction
+import pl.foxsoftware.batterywatch.domain.PowerSetting
 import pl.foxsoftware.batterywatch.domain.Txt
 import pl.foxsoftware.batterywatch.domain.txt
 import pl.foxsoftware.batterywatch.ui.theme.Spacing
@@ -55,7 +56,6 @@ import java.util.Date
 fun ManageScreen(vm: AppsViewModel, onSetup: () -> Unit) {
     val state by vm.manage.collectAsState()
     val busy by vm.busy.collectAsState()
-    val dynamicColor by vm.dynamicColor.collectAsState()
     var confirmUndoAll by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen).padding(bottom = Spacing.screen)) {
@@ -81,7 +81,15 @@ fun ManageScreen(vm: AppsViewModel, onSetup: () -> Unit) {
             Text(stringResource(R.string.manage_phone_settings), style = MaterialTheme.typography.titleSmall)
             state.settings.forEach { c ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ChangeLine(c, Modifier.weight(1f), c.overridden(state.status.snapshot))
+                    val overridden = c.overridden(state.status.snapshot)
+                    Column(Modifier.weight(1f)) {
+                        ChangeLine(c, warning = overridden)
+                        if (overridden != null && PowerSetting.again(c, c.title()) != null) {
+                            TextButton(onClick = { vm.setAgain(c) }, enabled = !busy, contentPadding = PaddingValues(0.dp)) {
+                                Text(stringResource(R.string.set_again))
+                            }
+                        }
+                    }
                     TextButton(onClick = { vm.undo(listOf(c.id)) }, enabled = !busy) { Text(stringResource(R.string.undo)) }
                 }
             }
@@ -93,6 +101,8 @@ fun ManageScreen(vm: AppsViewModel, onSetup: () -> Unit) {
 
         SectionTitle(stringResource(R.string.act_settings))
         SettingsCard(state.status.snapshot, vm::run)
+        SectionTitle(stringResource(R.string.power_title))
+        PowerCard(state.status.snapshot, vm::run)
 
         SectionTitle(stringResource(R.string.trusted_title))
         AppCard {
@@ -108,12 +118,6 @@ fun ManageScreen(vm: AppsViewModel, onSetup: () -> Unit) {
                 }
             }
         }
-
-        SectionTitle(stringResource(R.string.updates_title))
-        UpdatesCard(vm, state.status.shizuku.granted)
-
-        SectionTitle(stringResource(R.string.appearance_title))
-        AppCard { SwitchRow(stringResource(R.string.appearance_dynamic), dynamicColor, sub = stringResource(R.string.appearance_dynamic_sub), onChange = vm::setDynamicColor) }
     }
     if (confirmUndoAll) SimpleDialog(
         stringResource(R.string.undo_all_title), stringResource(R.string.undo_all_text, state.changeIds.size), stringResource(R.string.undo_all),
@@ -123,41 +127,6 @@ fun ManageScreen(vm: AppsViewModel, onSetup: () -> Unit) {
 
 private fun dateTime(c: Change) = dateTime(c.timestamp)
 private fun dateTime(ms: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ms))
-
-@Composable
-private fun UpdatesCard(vm: AppsViewModel, shizuku: Boolean) {
-    val ctx = LocalContext.current
-    val u by vm.updates.collectAsState()
-    val idle = u.phase == UpdatePhase.IDLE
-    AppCard {
-        SwitchRow(stringResource(R.string.updates_auto), u.enabled, sub = stringResource(R.string.updates_auto_sub), onChange = vm::setUpdates)
-        val newer = u.available?.version?.toString()
-        Text(
-            when {
-                u.phase == UpdatePhase.CHECKING -> stringResource(R.string.updates_checking)
-                u.phase == UpdatePhase.INSTALLING -> stringResource(R.string.updates_installing, newer.orEmpty())
-                newer != null -> stringResource(R.string.updates_available, newer, u.current)
-                else -> stringResource(R.string.updates_current, u.current)
-            },
-            Modifier.padding(top = Spacing.small), style = MaterialTheme.typography.bodyMedium,
-        )
-        if (!idle) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = Spacing.small))
-        u.error?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        if (u.checkedAt > 0) Hint(stringResource(R.string.updates_checked_at, dateTime(u.checkedAt)))
-        if (!shizuku) Hint(stringResource(R.string.updates_need_shizuku))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
-            if (shizuku && newer != null) Button(onClick = vm::installUpdate, enabled = idle) { Text(stringResource(R.string.updates_install, newer)) }
-            if (shizuku) OutlinedButton(onClick = vm::checkUpdates, enabled = idle) { Text(stringResource(R.string.updates_check)) }
-            TextButton(onClick = {
-                try {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ReleaseParser.PAGE_URL)))
-                } catch (_: ActivityNotFoundException) {
-                    // Telefon bez przeglądarki: nie ma czym otworzyć strony
-                }
-            }) { Text(stringResource(R.string.updates_page)) }
-        }
-    }
-}
 
 @Composable
 private fun ChangeLine(c: Change, modifier: Modifier = Modifier, warning: Txt? = null) {
@@ -223,6 +192,19 @@ private fun SettingsCard(snap: DeviceSnapshot, onAction: (FixAction) -> Unit) {
             ShortcutButton(stringResource(R.string.act_wifi_btn)) {
                 onAction(FixAction.OpenSettings(FindingsEngine.ACTION_WIFI_SETTINGS, txt(R.string.action_wifi_settings)))
             }
+        }
+    }
+}
+
+/** Rzadziej używane przełączniki; pokazujemy tylko te, których stan da się odczytać na tym telefonie. */
+@Composable
+private fun PowerCard(snap: DeviceSnapshot, onAction: (FixAction) -> Unit) {
+    AppCard {
+        snap.power.forEach { (s, on) -> SwitchRow(stringResource(s.label), on, sub = stringResource(s.hint)) { onAction(s.set(it)) } }
+        snap.saverLevel?.let { level ->
+            Text(stringResource(R.string.power_saver), Modifier.padding(top = Spacing.small), style = MaterialTheme.typography.bodyLarge)
+            Hint(stringResource(R.string.power_saver_hint))
+            ChipRow(listOf(0 to stringResource(R.string.off)) + listOf(15, 20, 30, 50).map { it to "$it%" }, level) { onAction(PowerSetting.saverLevel(it)) }
         }
     }
 }

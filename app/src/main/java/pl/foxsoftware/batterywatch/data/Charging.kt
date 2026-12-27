@@ -152,6 +152,11 @@ class ChargingPrefs(context: Context) {
         get() = sp.getInt("target", 0)
         set(v) = sp.edit().putInt("target", v).apply()
 
+    /** Podsumowanie po odłączeniu ładowarki. */
+    var summary: Boolean
+        get() = sp.getBoolean("summary", true)
+        set(v) = sp.edit().putBoolean("summary", v).apply()
+
     /** Alarm temperatury w °C (0 = wyłączony). */
     var tempAlarmC: Int
         get() = sp.getInt("temp_alarm", 42)

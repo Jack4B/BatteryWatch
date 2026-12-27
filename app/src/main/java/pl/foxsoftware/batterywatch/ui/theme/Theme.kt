@@ -41,6 +41,13 @@ private val DarkStatus = StatusColors(
     neutral = Tone(Color(0xFFBEC9C4), Color(0xFF39413E), Color(0xFFDDE5E1)),
 )
 
+/** Paski pod wykresami. Osobne od kolorów stanu i tapety; sprawdzone pod kątem daltonizmu razem z linią wykresu. */
+@Immutable
+data class ChartColors(val screen: Color, val charging: Color)
+
+private val LightChart = ChartColors(screen = Color(0xFFB26A00), charging = Color(0xFF2A78D6))
+private val DarkChart = ChartColors(screen = Color(0xFFC98500), charging = Color(0xFF3987E5))
+
 private val LightScheme = lightColorScheme(
     primary = Color(0xFF006B57), onPrimary = Color.White, primaryContainer = Color(0xFFB4F1DE), onPrimaryContainer = Color(0xFF002019),
     secondary = Color(0xFF4B635B), onSecondary = Color.White, secondaryContainer = Color(0xFFCDE9DE), onSecondaryContainer = Color(0xFF072019),
@@ -68,9 +75,13 @@ private val AppShapes = Shapes(
 )
 
 private val LocalStatusColors = staticCompositionLocalOf { LightStatus }
+private val LocalChartColors = staticCompositionLocalOf { LightChart }
 
 val MaterialTheme.status: StatusColors
     @Composable get() = LocalStatusColors.current
+
+val MaterialTheme.chart: ChartColors
+    @Composable get() = LocalChartColors.current
 
 /** Odstępy używane na wszystkich ekranach. */
 object Spacing {
@@ -90,7 +101,10 @@ fun BatteryWatchTheme(dynamicColor: Boolean, dark: Boolean = isSystemInDarkTheme
         dark -> DarkScheme
         else -> LightScheme
     }
-    CompositionLocalProvider(LocalStatusColors provides if (dark) DarkStatus else LightStatus) {
+    CompositionLocalProvider(
+        LocalStatusColors provides if (dark) DarkStatus else LightStatus,
+        LocalChartColors provides if (dark) DarkChart else LightChart,
+    ) {
         MaterialTheme(colorScheme = scheme, shapes = AppShapes, content = content)
     }
 }

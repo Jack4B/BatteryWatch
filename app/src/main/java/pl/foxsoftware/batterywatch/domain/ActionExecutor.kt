@@ -35,11 +35,17 @@ class ActionExecutor(
     private val wifiScanAlways: () -> Boolean?,
 ) {
 
-    suspend fun execute(action: FixAction): ActionOutcome = when (action) {
-        is FixAction.SetGlobal -> setting(ChangeKind.GLOBAL, action.key, action.value.toString(), action.label)
+    /** Ustawia z powrotem wartość [c], którą nadpisało coś innego. Cofnięcie dalej wraca do stanu sprzed pierwszej zmiany. */
+    suspend fun setAgain(c: Change, label: Txt): ActionOutcome =
+        PowerSetting.again(c, label)?.let { execute(it, again = true) } ?: ActionOutcome(txt(R.string.msg_unknown_action), failed = true)
+
+    suspend fun execute(action: FixAction, again: Boolean = false): ActionOutcome = when (action) {
+        is FixAction.SetGlobal -> setting(ChangeKind.GLOBAL, action.key, action.value.toString(), action.label, again)
+
+        is FixAction.SetSecure -> setting(ChangeKind.SECURE, action.key, action.value.toString(), action.label, again)
 
         is FixAction.SetSystem -> if (Settings.System.canWrite(context)) {
-            setting(ChangeKind.SYSTEM, action.key, action.value.toString(), action.label)
+            setting(ChangeKind.SYSTEM, action.key, action.value.toString(), action.label, again)
         } else {
             open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")))
             ActionOutcome(txt(R.string.msg_allow_modify_settings))
@@ -47,7 +53,7 @@ class ActionExecutor(
 
         is FixAction.ShellCommand -> when {
             !shell.available() -> action.fallback?.let { execute(it) } ?: ActionOutcome(txt(R.string.msg_needs_shizuku))
-            else -> wifiScan(action)
+            else -> wifiScan(action, again)
         }
 
         is FixAction.OpenSettings -> {
@@ -96,11 +102,13 @@ class ActionExecutor(
         return r.message.takeIf { r.failed }
     }
 
-    private suspend fun setting(kind: ChangeKind, key: String, value: String?, label: Txt): ActionOutcome = withContext(Dispatchers.IO) {
+    private suspend fun setting(
+        kind: ChangeKind, key: String, value: String?, label: Txt, again: Boolean = false,
+    ): ActionOutcome = withContext(Dispatchers.IO) {
         val before = read(kind, key)
         if (before == value) return@withContext ActionOutcome(txt(R.string.msg_already_set, label))
         val previous = log.find(kind, key)
-        val entry = log.record(kind, key, "", before, value.orEmpty())
+        val entry = log.record(kind, key, "", before, value.orEmpty(), again)
         try {
             write(kind, key, value)
             // Producent może po cichu odrzucić zapis: wtedy nie mówimy, że się udało
@@ -120,7 +128,7 @@ class ActionExecutor(
      * Jedyne polecenie ustawień idące przez powłokę. Bierzemy z [FixAction.ShellCommand] tylko kierunek zmiany,
      * więc dziennik trzyma stan, a nie polecenie.
      */
-    private suspend fun wifiScan(action: FixAction.ShellCommand): ActionOutcome {
+    private suspend fun wifiScan(action: FixAction.ShellCommand, again: Boolean = false): ActionOutcome {
         val after = when (action.command) {
             WIFI_SCAN + "enabled" -> "enabled"
             WIFI_SCAN + "disabled" -> "disabled"
@@ -133,7 +141,7 @@ class ActionExecutor(
         }
         if (before == after) return ActionOutcome(txt(R.string.msg_already_set, action.label))
         val previous = log.find(ChangeKind.WIFI_SCAN, SavedState.WIFI_SCAN_KEY)
-        val entry = log.record(ChangeKind.WIFI_SCAN, SavedState.WIFI_SCAN_KEY, "", before, after)
+        val entry = log.record(ChangeKind.WIFI_SCAN, SavedState.WIFI_SCAN_KEY, "", before, after, again)
         val r = shell.run(action.command)
         if (r.ok) return ActionOutcome(txt(R.string.msg_done, action.label), listOf(entry.id))
         if (!r.lost) log.rollback(entry, previous)
@@ -192,7 +200,7 @@ class ActionExecutor(
 
     /** @return opis błędu albo null, gdy się udało. */
     private suspend fun undo(c: Change): Txt? = when (c.kind) {
-        ChangeKind.APP_OP, ChangeKind.BUCKET, ChangeKind.DOZE -> apps.undo(c)?.let(::failure)
+        ChangeKind.APP_OP, ChangeKind.BUCKET, ChangeKind.DOZE, ChangeKind.NET -> apps.undo(c)?.let(::failure)
         ChangeKind.WIFI_SCAN -> {
             val r = shell.run(WIFI_SCAN + if (c.before == "disabled") "disabled" else "enabled")
             when {
@@ -201,7 +209,7 @@ class ActionExecutor(
                 else -> txt(R.string.fail_command_output, r.output.take(200))
             }
         }
-        ChangeKind.GLOBAL, ChangeKind.SYSTEM -> withContext(Dispatchers.IO) {
+        ChangeKind.GLOBAL, ChangeKind.SYSTEM, ChangeKind.SECURE -> withContext(Dispatchers.IO) {
             try {
                 write(c.kind, c.key, c.before)
                 if (c.before != null && read(c.kind, c.key) != c.before) throw IllegalStateException("${c.key} unchanged")
@@ -222,13 +230,21 @@ class ActionExecutor(
 
     private fun read(kind: ChangeKind, key: String): String? {
         val cr = context.contentResolver
-        return if (kind == ChangeKind.GLOBAL) Settings.Global.getString(cr, key) else Settings.System.getString(cr, key)
+        return when (kind) {
+            ChangeKind.GLOBAL -> Settings.Global.getString(cr, key)
+            ChangeKind.SECURE -> Settings.Secure.getString(cr, key)
+            else -> Settings.System.getString(cr, key)
+        }
     }
 
     /** [value] null kasuje ustawienie: wraca wartość domyślna systemu. */
     private fun write(kind: ChangeKind, key: String, value: String?) {
         val cr = context.contentResolver
-        if (kind == ChangeKind.GLOBAL) Settings.Global.putString(cr, key, value) else Settings.System.putString(cr, key, value)
+        when (kind) {
+            ChangeKind.GLOBAL -> Settings.Global.putString(cr, key, value)
+            ChangeKind.SECURE -> Settings.Secure.putString(cr, key, value)
+            else -> Settings.System.putString(cr, key, value)
+        }
     }
 
     /**

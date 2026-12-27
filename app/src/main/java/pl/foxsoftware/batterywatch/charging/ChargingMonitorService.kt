@@ -2,7 +2,6 @@ package pl.foxsoftware.batterywatch.charging
 
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -24,7 +23,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import pl.foxsoftware.batterywatch.MainActivity
 import pl.foxsoftware.batterywatch.R
 import pl.foxsoftware.batterywatch.data.ChargingDb
 import pl.foxsoftware.batterywatch.data.ChargingPrefs
@@ -32,7 +30,14 @@ import pl.foxsoftware.batterywatch.data.DeviceReader
 import pl.foxsoftware.batterywatch.data.Plug
 import pl.foxsoftware.batterywatch.data.diag.Diag
 import pl.foxsoftware.batterywatch.domain.ChargeSample
+import pl.foxsoftware.batterywatch.domain.ChargingAnalyzer
+import pl.foxsoftware.batterywatch.domain.FindingsEngine
+import pl.foxsoftware.batterywatch.domain.message
+import pl.foxsoftware.batterywatch.domain.resolve
+import pl.foxsoftware.batterywatch.domain.worthSummary
+import pl.foxsoftware.batterywatch.notify.Notifications
 import pl.foxsoftware.batterywatch.state.graph
+import pl.foxsoftware.batterywatch.ui.MainTab
 
 /**
  * Usługa pierwszoplanowa działająca tylko, gdy telefon jest podłączony do zasilania.
@@ -56,6 +61,8 @@ class ChargingMonitorService : Service() {
 
     private var targetNotified = false
     private var tempNotifiedAt = 0L
+    /** Ostatnie próbki do szacunku „do 100%”; zmieniane pod blokadą usługi. */
+    private val recent = ArrayDeque<ChargeSample>()
 
     private val unplugReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -70,7 +77,7 @@ class ChargingMonitorService : Service() {
         db = graph.chargingDb
         reader = graph.reader
         prefs = graph.chargingPrefs
-        createChannels(this)
+        Notifications.createChannels(this)
         registerReceiver(unplugReceiver, IntentFilter(Intent.ACTION_POWER_DISCONNECTED))
     }
 
@@ -89,6 +96,7 @@ class ChargingMonitorService : Service() {
                 finished = false
                 loopStarted = false
                 targetNotified = false
+                recent.clear()
             }
             if (loopStarted) {
                 null
@@ -110,9 +118,9 @@ class ChargingMonitorService : Service() {
      */
     private fun enterForeground(n: Notification): Boolean = try {
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            startForeground(Notifications.ID_MONITOR, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
-            startForeground(NOTIF_ID, n)
+            startForeground(Notifications.ID_MONITOR, n)
         }
         true
     } catch (e: Exception) {
@@ -183,27 +191,34 @@ class ChargingMonitorService : Service() {
     }
 
     private fun checkAlerts(s: ChargeSample) {
-        val nm = getSystemService(NotificationManager::class.java)
         val target = prefs.targetLevel
         if (target > 0 && s.levelPct >= target && !targetNotified) {
             targetNotified = true
-            nm.notify(
-                ALERT_TARGET_ID,
-                alert(getString(R.string.notif_target_title, s.levelPct), getString(R.string.notif_target_text, target)),
-            )
+            alert(Notifications.ID_CHARGE_TARGET, getString(R.string.notif_target_title, s.levelPct), getString(R.string.notif_target_text, target))
         }
         val alarm = prefs.tempAlarmC
         val now = System.currentTimeMillis()
         if (alarm > 0 && s.temperatureC >= alarm && now - tempNotifiedAt > 15 * 60_000) {
             tempNotifiedAt = now
-            nm.notify(
-                ALERT_TEMP_ID,
-                alert(
-                    getString(R.string.notif_temp_title, s.temperatureC),
-                    getString(R.string.notif_temp_text),
-                ),
-            )
+            alert(Notifications.ID_CHARGE_TEMP, getString(R.string.notif_temp_title, s.temperatureC), getString(R.string.notif_temp_text))
         }
+    }
+
+    private fun alert(id: Int, title: String, text: String) =
+        Notifications.show(this, id, Notifications.CHANNEL_CHARGING, R.drawable.ic_tab_charging, title, text, MainTab.CHARGING)
+
+    /** Po odłączeniu: ile przybyło i w jakim czasie. Krótkie podłączenia pomijamy. */
+    private fun notifySummary(id: Long) {
+        // „Możesz odłączyć ładowarkę” przestało być aktualne
+        Notifications.cancel(this, Notifications.ID_CHARGE_TARGET)
+        if (!prefs.summary) return
+        val s = ChargingAnalyzer.summarize(db.samples(id)) ?: return
+        if (!s.worthSummary) return
+        val (title, text) = s.message()
+        Notifications.show(
+            this, Notifications.ID_CHARGE_SUMMARY, Notifications.CHANNEL_SUMMARY, R.drawable.ic_tab_charging,
+            title.resolve(this), text.resolve(this), MainTab.CHARGING,
+        )
     }
 
     @Synchronized
@@ -211,8 +226,10 @@ class ChargingMonitorService : Service() {
         if (finished) return
         finished = true
         if (sessionId > 0) {
-            db.endSession(sessionId, System.currentTimeMillis())
+            val id = sessionId
             sessionId = -1
+            if (unplugged) runCatching { notifySummary(id) }.onFailure { Diag.error("charging", it) }
+            db.endSession(id, System.currentTimeMillis())
         }
         _activeSession.value = null
         _lastSample.value = null
@@ -240,44 +257,32 @@ class ChargingMonitorService : Service() {
     private fun updateNotification(s: ChargeSample, plug: String?) {
         val power = if (s.voltageMv > 0) "%.1f W".format(s.powerW) else "– W"
         val text = "%d%% · %d mA · %s · %.1f °C".format(s.levelPct, s.currentMa, power, s.temperatureC)
-        getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification(text, plug))
+        recent.addLast(s)
+        while (recent.size > ETA_SAMPLES) recent.removeFirst()
+        val eta = ChargingAnalyzer.etaToFull(recent, prefs.designCapacityMah.takeIf { it > 0 })
+            ?.let { getString(R.string.ch_eta_full, FindingsEngine.fmt(it)) }
+        getSystemService(NotificationManager::class.java).notify(Notifications.ID_MONITOR, buildNotification(text, plug, s.levelPct, eta))
     }
 
-    private fun buildNotification(text: String, plug: String?): Notification {
-        val open = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_CHARGING),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+    private fun buildNotification(text: String, plug: String?, level: Int? = null, eta: String? = null): Notification {
+        val open = Notifications.open(this, MainTab.CHARGING, 0)
         val stop = PendingIntent.getService(
             this, 1, Intent(this, ChargingMonitorService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
-        return Notification.Builder(this, CHANNEL_MONITOR)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
+        return Notification.Builder(this, Notifications.CHANNEL_MONITOR)
+            .setSmallIcon(R.drawable.ic_tab_charging)
+            .setColor(getColor(R.color.notification))
             .setContentTitle(
                 Plug.label(plug)?.let { getString(R.string.notif_monitor_title_plug, getString(it)) }
                     ?: getString(R.string.notif_monitor_title),
             )
             .setContentText(text)
+            .setSubText(eta)
+            .apply { level?.let { setProgress(100, it, false) } }
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build())
-            .build()
-    }
-
-    private fun alert(title: String, text: String): Notification {
-        val open = PendingIntent.getActivity(
-            this, 2,
-            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_CHARGING),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        return Notification.Builder(this, CHANNEL_ALERTS)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setAutoCancel(true)
-            .setContentIntent(open)
             .build()
     }
 
@@ -292,11 +297,8 @@ class ChargingMonitorService : Service() {
     companion object {
         const val SAMPLE_INTERVAL_MS = 10_000L
         private const val ACTION_STOP = "pl.foxsoftware.batterywatch.STOP_CHARGING_MONITOR"
-        private const val CHANNEL_MONITOR = "charging_monitor"
-        const val CHANNEL_ALERTS = "charging_alerts"
-        private const val NOTIF_ID = 100
-        private const val ALERT_TARGET_ID = 101
-        private const val ALERT_TEMP_ID = 102
+        /** Ponad 10 min próbek: tyle potrzebuje [ChargingAnalyzer.etaToFull]. */
+        private const val ETA_SAMPLES = 70
 
         private val _activeSession = MutableStateFlow<Long?>(null)
         /** Id bieżącej sesji, gdy usługa działa (w tym samym procesie co UI). */
@@ -304,16 +306,6 @@ class ChargingMonitorService : Service() {
 
         private val _lastSample = MutableStateFlow<ChargeSample?>(null)
         val lastSample: StateFlow<ChargeSample?> = _lastSample.asStateFlow()
-
-        fun createChannels(context: Context) {
-            val nm = context.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_MONITOR, context.getString(R.string.channel_monitor), NotificationManager.IMPORTANCE_LOW),
-            )
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ALERTS, context.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH),
-            )
-        }
 
         /** @return false, gdy system nie pozwolił uruchomić usługi z tła. */
         fun start(context: Context): Boolean = try {

@@ -1,10 +1,16 @@
 package pl.foxsoftware.batterywatch.ui
 
+import android.graphics.Color
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -40,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.StateFlow
 import pl.foxsoftware.batterywatch.R
+import pl.foxsoftware.batterywatch.data.ThemeMode
 import pl.foxsoftware.batterywatch.domain.FixAction
 import pl.foxsoftware.batterywatch.domain.resolve
 import pl.foxsoftware.batterywatch.state.graph
@@ -59,14 +66,29 @@ enum class MainTab(val label: Int, val icon: Int) {
 }
 
 /** Ekran nad zakładkami; „Wstecz” wraca do nich. */
-private enum class Overlay(val title: Int) { SETUP(R.string.setup_title), REPORT(R.string.report_title), AI(R.string.ai_title), PRESET(R.string.preset_title) }
+private enum class Overlay(val title: Int) {
+    SETUP(R.string.setup_title), REPORT(R.string.report_title), AI(R.string.ai_title), PRESET(R.string.preset_title),
+    SETTINGS(R.string.settings_title),
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(tabRequest: StateFlow<Int?>, onTabHandled: () -> Unit) {
     val graph = LocalContext.current.graph
     val dynamicColor by graph.uiPrefs.dynamicColor.collectAsState()
-    BatteryWatchTheme(dynamicColor) {
+    val theme by graph.uiPrefs.theme.collectAsState()
+    val dark = when (theme) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val activity = LocalActivity.current as? ComponentActivity
+    // Ikony paska stanu według motywu aplikacji, a nie systemu
+    LaunchedEffect(dark) {
+        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+        activity?.enableEdgeToEdge(style, style)
+    }
+    BatteryWatchTheme(dynamicColor, dark) {
         val ctx = LocalContext.current
         var tab by rememberSaveable { mutableIntStateOf(0) }
         var overlay by rememberSaveable { mutableStateOf<Overlay?>(null) }
@@ -141,8 +163,8 @@ fun AppRoot(tabRequest: StateFlow<Int?>, onTabHandled: () -> Unit) {
                                     tint = if (status.shizuku.granted) MaterialTheme.status.shizuku.color else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            IconButton(onClick = onReport) {
-                                Icon(painterResource(R.drawable.ic_bug), contentDescription = stringResource(R.string.report_problem))
+                            IconButton(onClick = { apps.close(); overlay = Overlay.SETTINGS }) {
+                                Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings_title))
                             }
                         }
                     },
@@ -174,8 +196,11 @@ fun AppRoot(tabRequest: StateFlow<Int?>, onTabHandled: () -> Unit) {
                         Overlay.REPORT.name -> ReportScreen(report)
                         Overlay.AI.name -> AiReportScreen(onSetup, onReport, onPreset = { overlay = Overlay.PRESET })
                         Overlay.PRESET.name -> PresetScreen(onSetup)
+                        Overlay.SETTINGS.name -> SettingsScreen(onReport)
                         else -> when (MainTab.valueOf(screen)) {
-                            MainTab.OVERVIEW -> OverviewScreen(apps::open, { tab = MainTab.DIAGNOSIS.ordinal }, onSetup, onReport)
+                            MainTab.OVERVIEW -> OverviewScreen(
+                                apps::open, { tab = MainTab.DIAGNOSIS.ordinal }, onSetup, onReport, onHistory = { tab = MainTab.HISTORY.ordinal },
+                            )
                             MainTab.DIAGNOSIS -> DiagnosisScreen(
                                 apps::open, { pending = it }, onSetup, onReport,
                                 onAi = { overlay = Overlay.AI }, onPreset = { overlay = Overlay.PRESET },

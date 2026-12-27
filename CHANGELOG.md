@@ -5,6 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-27
+
+### Added
+- Notifications: fast drain with the screen off (with the apps that used the most), a hot phone, a battery that may not last until morning, a setting changed outside the app, and a silent night summary. They are checked with the history sample every 15 minutes, so nothing extra wakes the phone. Limits and switches are in Settings.
+- Charging: a silent summary after unplugging, and battery level and time to full in the monitor's notification.
+- History shows the drain of the last 14 nights (23:00 to 6:00), the simplest way to see whether changes help. The report for AI includes the last seven nights.
+- Overview shows the last 24 hours and how long the battery should last at that rate.
+- Settings screen (the slider icon at the top) with notifications, a light or dark theme, updates and problem reports.
+- More power settings in Manage: mobile data always active, always-on display, lift to wake, Adaptive Battery, and the level at which Battery Saver turns on. Only those the phone lets the app read are shown, each with Undo.
+- Through Shizuku: block an app's mobile data in the background (app card, Advanced), with Undo, and start a new measurement without a full charge (Diagnosis, Repair plan).
+- "Set again" next to a setting that something else changed back.
+
+### Changed
+- New charts: labelled axes, a value readout by touching or dragging, and strips that show when the screen was on or the phone was charging. Days and nights are bar charts. Charging has one chart with a choice of level, power, current, temperature and voltage.
+- The bug icon at the top was replaced by Settings, where problem reports now are. Updates and appearance moved there from Manage.
+
+### Fixed
+- Notifications about detected charging and finished updates never appeared on Android 12.
+
 ## [1.7.1] - 2026-12-27
 
 ### Added

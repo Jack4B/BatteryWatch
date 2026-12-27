@@ -1,6 +1,5 @@
 package pl.foxsoftware.batterywatch.update
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,7 +7,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -17,6 +15,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import pl.foxsoftware.batterywatch.MainActivity
 import pl.foxsoftware.batterywatch.R
+import pl.foxsoftware.batterywatch.notify.Notifications
 import pl.foxsoftware.batterywatch.overlay.OverlayService
 import pl.foxsoftware.batterywatch.state.graph
 import java.util.concurrent.TimeUnit
@@ -56,7 +55,7 @@ class UpdatedReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         OverlayService.sync(context)
         val (from, to) = context.graph.updater.finishUpdate() ?: return
-        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (!Notifications.allowed(context)) return
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
@@ -65,7 +64,7 @@ class UpdatedReceiver : BroadcastReceiver() {
         nm.notify(
             NOTIFICATION_ID,
             Notification.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setSmallIcon(R.drawable.ic_stat_battery)
                 .setContentTitle(context.getString(R.string.notif_updated_title, to))
                 .setContentText(context.getString(R.string.notif_updated_text, from))
                 .setContentIntent(open)

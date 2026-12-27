@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikona powiadomień: znak z ic_launcher_monochrome bez marginesu, inaczej na pasku stanu byłby malutki. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <group
+        android:translateX="-22"
+        android:translateY="-22.5">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54,24L78,32V54C78,68 67,79 54,85C41,79 30,68 30,54V32Z M57,36L44,58H53L50,74L64,50H55L59,36Z" />
+    </group>
+</vector>

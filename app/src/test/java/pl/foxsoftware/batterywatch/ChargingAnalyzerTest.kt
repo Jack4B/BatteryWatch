@@ -95,12 +95,11 @@ class ChargingAnalyzerTest {
     }
 
     @Test
-    fun downsampleKeepsShape() {
-        val v = List(3000) { it.toFloat() }
-        val d = ChargingAnalyzer.downsample(v, 300)
-        assertEquals(300, d.size)
-        assertEquals(4.5f, d.first(), 0.01f)
-        assertEquals(2994.5f, d.last(), 0.01f)
+    fun seriesBreaksWhenMonitorStopped() {
+        fun at(ts: Long) = ChargeSample(ts, 50, 1000, 4000, 30.0, true, null, STATUS_CHARGING)
+        val series = ChargingAnalyzer.series(listOf(at(0), at(10_000), at(600_000), at(610_000))) { it.currentMa.toFloat() }
+        assertEquals(listOf(2, 2), series.map { it.size })
+        assertEquals(1f, series[0][0].shade, 0f)
     }
 
     private fun assertFalse(b: Boolean) = org.junit.Assert.assertFalse(b)

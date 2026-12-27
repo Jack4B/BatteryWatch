@@ -16,9 +16,11 @@ import android.provider.Settings
 import android.telephony.TelephonyManager
 import androidx.annotation.StringRes
 import pl.foxsoftware.batterywatch.R
+import pl.foxsoftware.batterywatch.domain.ChangeKind
 import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
 import pl.foxsoftware.batterywatch.domain.FixAction
 import pl.foxsoftware.batterywatch.domain.GestureShortcuts
+import pl.foxsoftware.batterywatch.domain.PowerSetting
 import pl.foxsoftware.batterywatch.domain.txt
 
 data class LiveBattery(
@@ -189,7 +191,19 @@ class DeviceReader(private val context: Context) {
             levelPct = live.levelPct,
             chargeCounterUah = live.chargeCounterUah,
             activeSims = activeSims(),
+            power = PowerSetting.entries.mapNotNull { s -> readInt(s.kind, s.key, s.default)?.let { s to (it != 0) } }.toMap(),
+            saverLevel = readInt(ChangeKind.GLOBAL, PowerSetting.SAVER_LEVEL, 0),
         )
+    }
+
+    /** Niezapisane ustawienie ma wartość [default]; null = telefon go nie zna albo nie pozwala odczytać. */
+    private fun readInt(kind: ChangeKind, key: String, default: Int?): Int? = try {
+        val cr = context.contentResolver
+        val value = if (kind == ChangeKind.SECURE) Settings.Secure.getString(cr, key) else Settings.Global.getString(cr, key)
+        if (value == null) default else value.toIntOrNull()
+    } catch (_: SecurityException) {
+        // Od Androida 12 system odmawia odczytu części ukrytych ustawień
+        null
     }
 
     /**

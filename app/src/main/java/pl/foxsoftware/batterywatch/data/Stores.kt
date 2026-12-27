@@ -50,6 +50,8 @@ class TrustedApps(context: Context) {
     }
 }
 
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 /** Drobne ustawienia interfejsu. */
 class UiPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
@@ -61,6 +63,14 @@ class UiPrefs(context: Context) {
     fun setDynamicColor(on: Boolean) {
         prefs.edit().putBoolean("dynamic_color", on).apply()
         _dynamicColor.value = on
+    }
+
+    private val _theme = MutableStateFlow(ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM)
+    val theme: StateFlow<ThemeMode> = _theme.asStateFlow()
+
+    fun setTheme(mode: ThemeMode) {
+        prefs.edit().putString("theme", mode.name).apply()
+        _theme.value = mode
     }
 
     /** Kreator konfiguracji pokazujemy sam tylko raz, przy pierwszym uruchomieniu bez uprawnień. */

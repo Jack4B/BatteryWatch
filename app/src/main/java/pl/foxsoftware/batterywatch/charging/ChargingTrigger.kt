@@ -1,14 +1,9 @@
 package pl.foxsoftware.batterywatch.charging
 
-import android.Manifest
-import android.app.Notification
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -18,6 +13,8 @@ import androidx.work.WorkerParameters
 import pl.foxsoftware.batterywatch.MainActivity
 import pl.foxsoftware.batterywatch.R
 import pl.foxsoftware.batterywatch.data.ChargingPrefs
+import pl.foxsoftware.batterywatch.notify.Notifications
+import pl.foxsoftware.batterywatch.ui.MainTab
 
 /**
  * Jednorazowe zadanie z warunkiem „ładuje się”: WorkManager uruchamia je po podłączeniu ładowarki,
@@ -44,25 +41,10 @@ class ChargingTrigger(context: Context, params: WorkerParameters) : CoroutineWor
         return Result.success()
     }
 
-    private fun notifyTapToStart(ctx: Context) {
-        if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        ChargingMonitorService.createChannels(ctx)
-        val intent = Intent(ctx, MainActivity::class.java)
-            .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_CHARGING)
-            .putExtra(MainActivity.EXTRA_START_CHARGING_MONITOR, true)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val pi = PendingIntent.getActivity(ctx, 3, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        ctx.getSystemService(NotificationManager::class.java).notify(
-            103,
-            Notification.Builder(ctx, ChargingMonitorService.CHANNEL_ALERTS)
-                .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
-                .setContentTitle(ctx.getString(R.string.notif_tap_title))
-                .setContentText(ctx.getString(R.string.notif_tap_text))
-                .setAutoCancel(true)
-                .setContentIntent(pi)
-                .build(),
-        )
-    }
+    private fun notifyTapToStart(ctx: Context) = Notifications.show(
+        ctx, Notifications.ID_TAP_TO_START, Notifications.CHANNEL_CHARGING, R.drawable.ic_tab_charging,
+        ctx.getString(R.string.notif_tap_title), ctx.getString(R.string.notif_tap_text), MainTab.CHARGING,
+    ) { putExtra(MainActivity.EXTRA_START_CHARGING_MONITOR, true) }
 
     companion object {
         private const val NAME = "charging-trigger"

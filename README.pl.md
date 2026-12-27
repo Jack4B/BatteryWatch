@@ -53,6 +53,7 @@ Odczyt statystyk baterii, monitor ładowania, historia i plan naprawy pochodzą 
 | **Konfiguracja** | baner „Brakuje uprawnień” | ekran prowadzący krok po kroku |
 | **Raport dla AI** | brak | dane z gotowym poleceniem do wklejenia w dowolnego asystenta AI |
 | **Preset z AI** | brak | wklejasz odpowiedź, zaznaczasz zmiany i stosujesz; najpierw powstaje kopia |
+| **Powiadomienia** | alerty podczas ładowania | także zużycie, temperatura, noc i ustawienia zmienione poza aplikacją |
 | **Zgłaszanie problemu** | ręcznie | raport przygotowany w aplikacji, bez danych osobowych |
 | **Android 12–15** | brak zużycia aplikacji | działa |
 
@@ -64,11 +65,12 @@ Pełna lista jest w [CHANGELOG.md](CHANGELOG.md) (po angielsku).
 
 ## Co jest w środku
 
-- **Przegląd**: poziom, prąd, moc i temperatura teraz, trzej najwięksi podejrzani, procesy najbardziej obciążające procesor i opcjonalna pływająca nakładka.
+- **Przegląd**: poziom, prąd, moc i temperatura teraz, ostatnia doba i prognoza, na jak długo wystarczy bateria, trzej najwięksi podejrzani, procesy najbardziej obciążające procesor i opcjonalna pływająca nakładka.
 - **Diagnoza**: podejrzani z ocenami, plan naprawy z szacowanym zyskiem w %/h i szczegółowe dane z eksportem do CSV.
-- **Zarządzaj**: wszystkie zmiany z cofaniem, ustawienia telefonu wpływające na baterię, aplikacje, których nie ruszamy, i aktualizacje.
+- **Zarządzaj**: wszystkie zmiany z cofaniem, ustawienia telefonu wpływające na baterię, i aplikacje, których nie ruszamy.
 - **Ładowanie**: działa tylko na zasilaniu. Tempo, moc, temperatura, szacowana pojemność baterii oraz alerty przy 80–100% i przy przegrzaniu.
-- **Historia**: próbka co 15 minut, przechowywana 30 dni, z osobnym tempem zużycia dla ekranu włączonego i zgaszonego.
+- **Historia**: próbka co 15 minut, przechowywana 30 dni, z osobnym tempem zużycia dla ekranu włączonego i zgaszonego oraz wykresem kolejnych nocy.
+- **Powiadomienia**: szybkie zużycie przy zgaszonym ekranie, gorący telefon, bateria, która nie wystarczy do rana, ustawienie zmienione poza aplikacją i podsumowanie nocy. Każde można wyłączyć.
 
 ## Instalacja
 
@@ -92,7 +94,7 @@ klawiatur, telefonu, SMS-ów, usług dostępności, aplikacji zegarków ani kluc
 [Więcej o bezpieczeństwie](docs/SZCZEGOLY.md#bezpieczeństwo).
 
 **Jak się aktualizuje bez uprawnienia do internetu?**
-Plik pobiera osobny proces uruchomiony przez Shizuku, tylko z GitHuba. Możesz to wyłączyć w **Zarządzaj → Aktualizacje**.
+Plik pobiera osobny proces uruchomiony przez Shizuku, tylko z GitHuba. Możesz to wyłączyć w **Ustawienia → Aktualizacje**.
 [Jak to działa](docs/SZCZEGOLY.md#aktualizacje).
 
 **Jak zapytać o radę AI?**
@@ -104,7 +106,7 @@ Na końcu odpowiedzi jest preset: skopiuj ją, dotknij **Wgraj preset**, sprawd�
 Telefon traci ponad 1,5% na godzinę przy zgaszonym ekranie. To ocena zużycia od ostatniego ładowania, a nie stanu samej baterii.
 
 **Na moim telefonie czegoś brakuje.**
-Najpierw zajrzyj do ekranu Konfiguracja. Jeśli to nie pomoże, dotknij ikony robaka u góry: aplikacja przygotuje raport, który możesz przeczytać i skopiować.
+Najpierw zajrzyj do ekranu Konfiguracja. Jeśli to nie pomoże, otwórz **Ustawienia → Pomoc**: aplikacja przygotuje raport, który możesz przeczytać i skopiować.
 
 ## Dla programistów
 

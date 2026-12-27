@@ -45,6 +45,7 @@ data class AiReportInput(
     val userId: Int,
     /** Poziom baterii, przy którym wyzerowano statystyki bez pełnego ładowania; null = zwykły cykl. */
     val resetBelowFull: Int? = null,
+    val nights: List<NightSummary> = emptyList(),
 )
 
 /**
@@ -90,6 +91,7 @@ class AiReport(
         section(R.string.plan_title) { plan() }
         section(R.string.ai_changes_title) { changes() }
         section(R.string.ai_days_title) { days() }
+        if (input.nights.isNotEmpty()) section(R.string.ai_nights_title) { nights() }
         if (input.sessions.isNotEmpty()) section(R.string.ai_charging_title) { charging() }
         section(R.string.ai_gaps_title) { gaps() }
         section(R.string.ai_preset_title) {
@@ -129,6 +131,8 @@ class AiReport(
         item(R.string.act_auto_brightness, onOff(d.autoBrightness))
         item(R.string.act_wifi_scan, onOff(d.wifiScanAlways))
         item(R.string.act_bt_scan, onOff(d.bleScanAlways))
+        d.power.forEach { (s, on) -> item(s.label, onOff(on)) }
+        d.saverLevel?.let { item(R.string.power_saver, if (it > 0) t(R.string.value_pct, it.toDouble()) else t(R.string.value_off)) }
         d.screenOffGestures?.let { item(R.string.ai_gestures, onOff(it)) }
         d.activeSims?.let { item(R.string.ai_sims, it.toString()) }
     }
@@ -239,6 +243,12 @@ class AiReport(
         )
     }
 
+    private fun StringBuilder.nights() {
+        for (n in input.nights.take(MAX_NIGHTS)) {
+            line("- ${n.date}: " + t(R.string.ai_night, n.dropPct, n.batteryHours, n.pctPerHour, n.screenOnMinutes))
+        }
+    }
+
     private fun StringBuilder.charging() {
         for (s in input.sessions.take(MAX_SESSIONS)) {
             val levels = if (s.startLevel != null && s.endLevel != null) "${s.startLevel}→${s.endLevel}%" else null
@@ -319,6 +329,7 @@ class AiReport(
         private const val MAX_ROWS = 10
         private const val MAX_CHANGES = 20
         private const val MAX_DAYS = 7
+        private const val MAX_NIGHTS = 7
         private const val MAX_SESSIONS = 5
         private const val MAX_NAME = 80
         private val whitespace = Regex("""\s+""")

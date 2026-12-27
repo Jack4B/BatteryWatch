@@ -7,6 +7,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +22,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -252,12 +255,23 @@ fun SimpleDialog(title: String, text: String, confirm: String, onConfirm: () -> 
     )
 }
 
+/** Wybór jednej wartości z kilku. */
+@Composable
+fun ChipRow(options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (v, label) ->
+            FilterChip(selected = selected == v, onClick = { onSelect(v) }, label = { Text(label) })
+        }
+    }
+}
+
 /** Potwierdzenie przed każdą zmianą proponowaną w planie. */
 @Composable
 fun ConfirmDialog(action: FixAction?, onConfirm: (FixAction) -> Unit, onDismiss: () -> Unit) {
     if (action == null) return
     val details = when (action) {
         is FixAction.SetGlobal -> stringResource(R.string.confirm_setting, action.key, action.value)
+        is FixAction.SetSecure -> stringResource(R.string.confirm_setting, action.key, action.value)
         is FixAction.SetSystem -> stringResource(R.string.confirm_setting, action.key, action.value)
         is FixAction.ShellCommand -> stringResource(R.string.confirm_shell, action.command)
         is FixAction.OpenSettings -> stringResource(R.string.confirm_open_settings)

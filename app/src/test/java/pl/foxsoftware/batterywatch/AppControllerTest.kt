@@ -34,6 +34,8 @@ class FakePhone : CommandShell {
     val userWhitelist = mutableSetOf<String>()
     val systemWhitelist = mutableSetOf("com.android.shell")
     val commands = mutableListOf<String>()
+    /** UID -> „blacklist” albo „whitelist”. */
+    val netRules = mutableMapOf<Int, String>()
     var on = true
     /** Polecenia zawierające ten tekst się nie udają. */
     var failOn: String? = null
@@ -71,6 +73,11 @@ class FakePhone : CommandShell {
             command.startsWith("cmd deviceidle whitelist +") -> ok("Added").also { userWhitelist += a[3].drop(1) }
             command.startsWith("cmd deviceidle whitelist -") -> ok("Removed").also { userWhitelist -= a[3].drop(1) }
             command.startsWith("am force-stop") -> ok("")
+            // Odpowiedzi jak w NetworkPolicyManagerShellCommand; nowa zasada UID zastępuje poprzednią
+            command.startsWith("cmd netpolicy list restrict-background-") ->
+                ok("Restrict background ${a[3].substringAfterLast('-')}ed UIDs: " + (netRules.filterValues { it == a[3].substringAfterLast('-') }.keys.joinToString(" ").ifEmpty { "none" }) + "\n")
+            command.startsWith("cmd netpolicy add") -> ok("").also { netRules[a[4].toInt()] = a[3].substringAfterLast('-') }
+            command.startsWith("cmd netpolicy remove") -> ok("").also { netRules.remove(a[4].toInt(), a[3].substringAfterLast('-')) }
             else -> error("nieznane polecenie: $command")
         }
         loseOn?.let {
@@ -251,5 +258,32 @@ class AppControllerTest {
         assertEquals(true, c.allowed[BackgroundOp.RUN_ANY])
         phone.on = false
         assertNull(apps.read(pkg))
+    }
+
+    @Test
+    fun backgroundDataRemembersUnrestrictedAccess() = runBlocking<Unit> {
+        val phone = FakePhone().apply { netRules[10123] = "whitelist" }
+        val log = ChangeLog(MemoryStore())
+        val apps = AppController(phone, log, { 10123 }) { null }
+        assertTrue(apps.setBackgroundData("com.example.app", allowed = false) is StepResult.Changed)
+        assertEquals("blacklist", phone.netRules[10123])
+        assertEquals(StepResult.Unchanged, apps.setBackgroundData("com.example.app", allowed = false))
+        assertNull(apps.undo(log.changes.value.single()))
+        assertEquals("whitelist", phone.netRules[10123])
+        assertTrue(log.changes.value.isEmpty())
+    }
+
+    @Test
+    fun backgroundDataRespectsProtectionAndFailures() = runBlocking<Unit> {
+        val phone = FakePhone()
+        val log = ChangeLog(MemoryStore())
+        val protected = AppController(phone, log, { 10123 }) { ProtectionReason.UNKNOWN }
+        assertEquals(StepFailure.PROTECTED, (protected.setBackgroundData("com.example.app", false) as StepResult.Failed).reason)
+        val apps = AppController(phone, log, { 10123 }) { null }
+        phone.ignoreOn = "netpolicy add"
+        assertEquals(StepFailure.IGNORED_BY_SYSTEM, (apps.setBackgroundData("com.example.app", false) as StepResult.Failed).reason)
+        assertTrue(log.changes.value.isEmpty())
+        val system = AppController(phone, log, { 1000 }) { null }
+        assertEquals("UID systemowy", StepFailure.UNREADABLE, (system.setBackgroundData("com.example.app", false) as StepResult.Failed).reason)
     }
 }

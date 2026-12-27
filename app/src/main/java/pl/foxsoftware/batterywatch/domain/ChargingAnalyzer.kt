@@ -47,6 +47,14 @@ data class ChargeSummary(
     val etaFullMs: Long?,
 )
 
+/** Poniżej kilku procent albo minut podsumowanie nic nie mówi. */
+val ChargeSummary.worthSummary get() = endLevel - startLevel >= 5 && durationMs >= 5 * 60_000
+
+/** Tytuł i treść powiadomienia po odłączeniu ładowarki. */
+fun ChargeSummary.message(): Pair<Txt, Txt> =
+    txt(R.string.notif_charged_title, startLevel, endLevel, FindingsEngine.fmt(durationMs)) to
+        txt(R.string.notif_charged_text, mahAdded, avgPowerW, maxTempC)
+
 /** [id] jest stały (do testów i kluczy UI), tekst rozwiązuje UI. */
 data class ChargeNote(val id: String, val severity: Severity, val title: Txt, val detail: Txt)
 
@@ -217,14 +225,7 @@ object ChargingAnalyzer {
         }
     }
 
-    /** Zmniejsza liczbę punktów do wykresu (średnia w kubełkach). */
-    fun downsample(values: List<Float>, maxPoints: Int = 300): List<Float> {
-        if (values.size <= maxPoints) return values
-        val bucket = values.size.toDouble() / maxPoints
-        return List(maxPoints) { i ->
-            val from = (i * bucket).toInt()
-            val to = ((i + 1) * bucket).toInt().coerceAtMost(values.size).coerceAtLeast(from + 1)
-            values.subList(from, to).average().toFloat()
-        }
-    }
+    /** Przebieg ładowania do wykresu; przerwa w pomiarach (np. zabity proces) urywa linię. */
+    fun series(samples: List<ChargeSample>, value: (ChargeSample) -> Float): List<List<TimePoint>> =
+        ChartScale.segments(samples.map { TimePoint(it.timestamp, value(it), if (it.screenOn) 1f else 0f) }, MAX_GAP_MS)
 }

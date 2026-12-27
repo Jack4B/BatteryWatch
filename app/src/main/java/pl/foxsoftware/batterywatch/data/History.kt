@@ -11,7 +11,9 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import pl.foxsoftware.batterywatch.charging.ChargingTrigger
+import pl.foxsoftware.batterywatch.data.diag.Diag
 import pl.foxsoftware.batterywatch.state.graph
 import java.util.concurrent.TimeUnit
 
@@ -117,6 +119,14 @@ class HistoryWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 screenOnFraction = screenOnFraction(applicationContext, from, live.timestamp, live.screenOn),
             ),
         )
+        // Alert to dodatek: jego błąd nie może przerwać zbierania próbek
+        try {
+            applicationContext.graph.alerts.check()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.error("alert", e)
+        }
         // Wyzwalacz monitora ładowania uzbrajamy tylko przy odłączonej ładowarce, inaczej odpalałby co 15 min
         if (!live.charging && live.plugged == null) {
             applicationContext.graph.chargingPrefs.suppressedUntilUnplug = false

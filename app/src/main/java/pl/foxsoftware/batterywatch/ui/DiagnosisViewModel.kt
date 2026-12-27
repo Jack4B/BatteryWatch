@@ -3,12 +3,14 @@ package pl.foxsoftware.batterywatch.ui
 import android.app.Application
 import android.net.Uri
 import kotlinx.coroutines.flow.StateFlow
+import pl.foxsoftware.batterywatch.R
 import pl.foxsoftware.batterywatch.data.AppUsage
 import pl.foxsoftware.batterywatch.data.CsvExport
 import pl.foxsoftware.batterywatch.domain.AppSearch
 import pl.foxsoftware.batterywatch.domain.FixAction
 import pl.foxsoftware.batterywatch.domain.RepairPlan
 import pl.foxsoftware.batterywatch.domain.RestrictionProfile
+import pl.foxsoftware.batterywatch.domain.txt
 import pl.foxsoftware.batterywatch.state.DeviceStatus
 import pl.foxsoftware.batterywatch.state.DiagnosisState
 import pl.foxsoftware.batterywatch.state.repairPlan
@@ -35,6 +37,10 @@ class DiagnosisViewModel(app: Application) : GraphViewModel(app) {
     }
 
     fun analyze() = graph.analysis.analyze()
+
+    fun startNewMeasurement() = graph.analysis.startNewMeasurement { ok ->
+        graph.messages.show(txt(if (ok) R.string.measure_done else R.string.measure_failed), reportable = !ok)
+    }
 
     fun setMarkedDone(findingId: String, done: Boolean) = graph.analysis.setMarkedDone(findingId, done)
 

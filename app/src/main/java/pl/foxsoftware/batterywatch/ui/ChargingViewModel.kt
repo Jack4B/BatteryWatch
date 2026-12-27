@@ -29,7 +29,9 @@ data class ChargingDetail(
     val notes: List<ChargeNote>,
 )
 
-data class ChargingSettings(val autoMonitor: Boolean, val targetLevel: Int, val tempAlarmC: Int, val autoStartFailedAt: Long)
+data class ChargingSettings(
+    val autoMonitor: Boolean, val targetLevel: Int, val tempAlarmC: Int, val summary: Boolean, val autoStartFailedAt: Long,
+)
 
 data class ChargingState(
     val charger: ChargerInfo? = null,
@@ -60,7 +62,7 @@ class ChargingViewModel(app: Application) : GraphViewModel(app) {
     private val mutex = Mutex()
 
     private fun readSettings() =
-        ChargingSettings(prefs.autoMonitor, prefs.targetLevel, prefs.tempAlarmC, prefs.lastAutoStartFailedAt)
+        ChargingSettings(prefs.autoMonitor, prefs.targetLevel, prefs.tempAlarmC, prefs.summary, prefs.lastAutoStartFailedAt)
 
     /** [full] przelicza też średnią pojemność ze wszystkich sesji (cięższe, tylko przy wejściu na ekran). */
     fun refresh(full: Boolean = false) = launchSafely("charging") {
@@ -141,6 +143,11 @@ class ChargingViewModel(app: Application) : GraphViewModel(app) {
 
     fun setTempAlarm(c: Int) {
         prefs.tempAlarmC = c
+        _settings.value = readSettings()
+    }
+
+    fun setSummary(on: Boolean) {
+        prefs.summary = on
         _settings.value = readSettings()
     }
 

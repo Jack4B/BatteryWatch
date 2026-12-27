@@ -8,7 +8,8 @@ BatteryWatch shows what is really draining your battery and helps you fix it. It
 <li><b>Diagnosis</b>: apps scored 0-100 by how much they keep the phone from saving battery, with reasons; a repair plan with the estimated gain in %/h; detailed data with CSV export.</li>
 <li><b>Manage</b>: every change made in the app with undo, phone settings that affect the battery, and apps to leave alone.</li>
 <li><b>Charging</b>: a monitor that runs only while plugged in. Rate in %/h, time to 80% and 100%, estimated battery capacity, peak power, overheating and thermal throttling detection, charts, 30-day history and alerts.</li>
-<li><b>History</b>: a sample every 15 minutes kept for 30 days, separate drain rates for screen off and screen on, time-based charts and a per-day summary.</li>
+<li><b>History</b>: a sample every 15 minutes kept for 30 days, separate drain rates for screen off and screen on, time-based charts a per-day summary and a chart of recent nights.</li>
+<li><b>Notifications</b>: fast drain with the screen off, a hot phone, a battery that won't last until morning, a setting changed outside the app and a night summary. Each can be turned off.</li>
 </ul>
 
 <b>Requirements</b>: the app needs system permissions (DUMP, BATTERY_STATS, WRITE_SECURE_SETTINGS) that are granted once over ADB with the setup_permissions.sh script from the repository. Shizuku is optional.

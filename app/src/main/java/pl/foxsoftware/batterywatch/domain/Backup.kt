@@ -24,6 +24,8 @@ data class SavedState(val kind: ChangeKind, val key: String, val detail: String,
                 else -> false
             }
             ChangeKind.GLOBAL -> key == BLE_SCAN && value in switch
+            // Preset ich nie zmienia, więc nie trafiają do kopii
+            ChangeKind.SECURE, ChangeKind.NET -> false
         }
 
     companion object {

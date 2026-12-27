@@ -41,7 +41,7 @@ Skrypt [`setup_permissions.sh`](../setup_permissions.sh) nadaje je jednorazowo p
 |---|---|
 | `DUMP`, `BATTERY_STATS`, `PACKAGE_USAGE_STATS` | odczyt `dumpsys batterystats` i `cpuinfo` |
 | `WRITE_SECURE_SETTINGS`, `WRITE_SETTINGS` | akcje: jasność, wygaszanie, skanowanie Wi-Fi/BT |
-| `POST_NOTIFICATIONS` | powiadomienia monitora ładowania |
+| `POST_NOTIFICATIONS` | alerty baterii i powiadomienia monitora ładowania |
 | `INTERACT_ACROSS_USERS` | nazwy aplikacji z Private Space lub profilu służbowego (opcjonalnie; bez niego widać numery UID) |
 | `SYSTEM_ALERT_WINDOW` | pływająca nakładka (opcjonalnie; aplikacja może też o nie poprosić) |
 | wyjątek z optymalizacji baterii | uruchamianie monitora ładowania z tła po podłączeniu ładowarki |
@@ -67,13 +67,30 @@ Gdy [Shizuku](https://shizuku.rikka.app/) działa, aplikacja może też:
 - od razu ograniczać i zatrzymywać aplikacje (`appops`, `am set-standby-bucket`, `deviceidle whitelist`, `am force-stop`) i to cofać;
   bez Shizuku otwiera ekran ustawień danej aplikacji, a zmianę wprowadzasz ręcznie,
 - odczytać kubełki czuwania i bieżące użycie procesora do oceny podejrzanych oraz pokazać listę **najbardziej obciążających procesów**.
-  Android nie pozwala zwykłym aplikacjom odczytać `dumpsys cpuinfo`, nawet z uprawnieniem `DUMP`.
+  Android nie pozwala zwykłym aplikacjom odczytać `dumpsys cpuinfo`, nawet z uprawnieniem `DUMP`,
+- blokować aplikacji dane komórkowe w tle (`cmd netpolicy`) i to cofać. Wcześniejsze „nieograniczone użycie danych” jest zapamiętane i przywracane,
+- wyzerować statystyki baterii (`dumpsys batterystats --reset`), żeby zmierzyć skutek zmian bez pełnego ładowania. To jedyna akcja, której nie da się
+  cofnąć, więc aplikacja najpierw pyta i zapisuje ostatni wynik do porównania.
+
+## Powiadomienia
+
+Sprawdzane razem z próbką historii, co około 15 minut, więc nie budzą telefonu częściej. Progi ustawisz w **Ustawienia → Powiadomienia**.
+
+| Alert | Kiedy |
+|---|---|
+| Szybkie zużycie | co najmniej 2 godziny przy zgaszonym ekranie i 4% zużycia w ostatnich 8 godzinach, powyżej 1,5, 2 albo 3%/h; najwyżej co 12 godzin |
+| Gorący telefon | powyżej 42, 45 albo 48 °C bez ładowania; najwyżej co 3 godziny |
+| Nie wystarczy do rana | po 21:00, gdy w tempie poprzednich nocy o 7:00 zostałoby mniej niż 10%; raz dziennie |
+| Ustawienie zmienione poza aplikacją | raz dla każdej nowej wartości |
+| Podsumowanie nocy | rano, bez dźwięku; 23:00–6:00, tylko noce z co najmniej 4 godzinami na baterii |
+
+Tylko alert o szybkim zużyciu czyta `dumpsys batterystats`, żeby podać aplikacje, które zużyły najwięcej.
 
 ## Aktualizacje
 
 Gdy działa Shizuku, aplikacja dwa razy na dobę sprawdza [wydania](../../../releases) tego repozytorium, pobiera nowszą wersję przez
 sieć bez limitu danych i instaluje ją w tle. Czeka, gdy używasz aplikacji albo trwa pomiar ładowania. Możesz sprawdzić od razu
-albo wyłączyć tę funkcję w **Zarządzaj → Aktualizacje**. Bez Shizuku aplikacja nie łączy się z siecią wcale.
+albo wyłączyć tę funkcję w **Ustawienia → Aktualizacje**. Bez Shizuku aplikacja nie łączy się z siecią wcale.
 
 - Sama aplikacja nie ma uprawnienia `INTERNET`. Plik pobiera osobny proces uruchomiony przez Shizuku
   ([`UpdateFetcher.kt`](../app/src/main/java/pl/foxsoftware/batterywatch/update/UpdateFetcher.kt)), tylko po HTTPS i tylko z GitHuba.
@@ -84,9 +101,9 @@ albo wyłączyć tę funkcję w **Zarządzaj → Aktualizacje**. Bez Shizuku apl
 
 - **Brak uprawnienia `INTERNET`.** CI sprawdza to w gotowym APK. Z siecią łączy się tylko opisany wyżej kod aktualizacji.
 - Dane systemowe czyta `dumpsys` (`batterystats`, `power`, `alarm`, `jobscheduler`, `deviceidle`, `activity`, `appops`, `companiondevice`)
-  tylko przy otwartej aplikacji. Próbka historii co 15 minut go nie wywołuje.
-- Zmiany wykonują się dopiero po Twoim dotknięciu. Każda zapisuje poprzednią wartość i można ją cofnąć. Wyjątkiem jest zatrzymanie
-  aplikacji, które nie zmienia żadnego ustawienia. Mocne ograniczenie, zatrzymanie i kroki planu wymagają potwierdzenia.
+  tylko przy otwartej aplikacji. Próbka historii co 15 minut go nie wywołuje, z wyjątkiem chwili, gdy ma się pojawić alert o szybkim zużyciu.
+- Zmiany wykonują się dopiero po Twoim dotknięciu. Każda zapisuje poprzednią wartość i można ją cofnąć. Wyjątki to zatrzymanie
+  aplikacji, które nie zmienia żadnego ustawienia, i wyzerowanie statystyk baterii. Mocne ograniczenie, zatrzymanie i kroki planu wymagają potwierdzenia.
 - Z Shizuku polecenia działają jako użytkownik shell, który ma dostęp do sieci. Tam gwarancją jest sam kod:
   stała lista poleceń, bez dowolnych danych wejściowych.
 - Uprawnienia nadawane przez ADB są silne (`WRITE_SECURE_SETTINGS`, `DUMP`). Instaluj tylko APK zbudowane z tego kodu albo pobrane
@@ -106,7 +123,7 @@ a potem skopiować raport, udostępnić go jako tekst albo zapisać w Pobranych.
 - **Polecenie i zasady:** ocena, przyczyny z liczbami, plan naprawy i sposób sprawdzenia efektu. AI ma nie ruszać chronionych aplikacji
   i proponować tylko zmiany, które da się cofnąć.
 - **Dane:** zużycie od ostatniego ładowania, ustawienia, podejrzani z powodami, aplikacje, wakelocki, powody wybudzeń, plan aplikacji,
-  zrobione zmiany, ostatnie dni i ładowania. Brakujące źródła są wymienione na końcu. Raport mówi też, że ustawienie zmieniło się
+  zrobione zmiany, ostatnie dni, noce i ładowania. Brakujące źródła są wymienione na końcu. Raport mówi też, że ustawienie zmieniło się
   poza aplikacją i że statystyki wyzerowano bez pełnego ładowania.
 - **Prywatność:** raport zawiera nazwy Twoich aplikacji. Aplikacje z innych profili nie mają nazw, a adresy e-mail, konta i inne dane
   z listy w następnym punkcie są usuwane. Przed skopiowaniem widzisz całą treść.
@@ -140,7 +157,7 @@ we wklejonej odpowiedzi albo w pliku i pokazuje, co by zmienił. Zmienia się ty
 
 ## Raport błędu
 
-Dotknij ikony robaka u góry aplikacji albo **Zgłoś błąd** przy komunikacie o błędzie. Aplikacja przygotuje raport w układzie
+Otwórz **Ustawienia → Pomoc** albo dotknij **Zgłoś błąd** przy komunikacie o błędzie. Aplikacja przygotuje raport w układzie
 formularza na GitHubie: wersja, model telefonu, uprawnienia, stan Shizuku i ostatnie błędy. Najpierw widzisz całą treść,
 a potem ją kopiujesz, udostępniasz jako `.md` lub `.zip` albo zapisujesz w Pobranych. Po nieoczekiwanym zamknięciu
 aplikacja sama zaproponuje raport przy następnym uruchomieniu.

@@ -45,7 +45,7 @@ Battery data on Android is protected by system permissions that a normal app can
 |---|---|
 | `DUMP`, `BATTERY_STATS`, `PACKAGE_USAGE_STATS` | read `dumpsys batterystats` and `cpuinfo` |
 | `WRITE_SECURE_SETTINGS`, `WRITE_SETTINGS` | actions: brightness, screen timeout, Wi-Fi/BT scanning |
-| `POST_NOTIFICATIONS` | charging monitor notifications |
+| `POST_NOTIFICATIONS` | battery alerts and charging monitor notifications |
 | `INTERACT_ACROSS_USERS` | names of apps in Private Space or a work profile (optional; without it they show as UID numbers) |
 | `SYSTEM_ALERT_WINDOW` | floating overlay (optional; the app can also ask for it) |
 | battery optimization exemption | start the charging monitor from the background when a charger is connected |
@@ -72,13 +72,30 @@ While [Shizuku](https://shizuku.rikka.app/) is running, the app can also:
 - restrict and stop apps directly (`appops`, `am set-standby-bucket`, `deviceidle whitelist`, `am force-stop`) and undo it;
   without Shizuku it opens that app's settings page and you make the change yourself,
 - read standby buckets and live CPU use for the suspect score, and show the live **top processes** list. Android doesn't let
-  regular apps read `dumpsys cpuinfo`, even with the `DUMP` permission.
+  regular apps read `dumpsys cpuinfo`, even with the `DUMP` permission,
+- block an app's mobile data in the background (`cmd netpolicy`) and undo it. An earlier "unrestricted data" setting is remembered and restored,
+- reset the battery statistics (`dumpsys batterystats --reset`) to measure the effect of your changes without a full charge. This is the
+  one action that can't be undone, so the app asks first and saves the last result for comparison.
+
+## Notifications
+
+Checked with the history sample, about every 15 minutes, so they don't wake the phone more often. Limits are in **Settings → Notifications**.
+
+| Alert | When |
+|---|---|
+| Fast drain | at least 2 hours with the screen off and 4% used in the last 8 hours, above 1.5, 2 or 3%/h; at most every 12 hours |
+| Hot phone | above 42, 45 or 48 °C while not charging; at most every 3 hours |
+| Won't last until morning | after 21:00, when less than 10% would be left at 7:00 at the rate of your previous nights; once a day |
+| Setting changed outside the app | once for each new value |
+| Night summary | in the morning, without sound; 23:00 to 6:00, only nights with at least 4 hours on battery |
+
+Only the fast drain alert reads `dumpsys batterystats`, to name the apps that used the most.
 
 ## Updates
 
 With Shizuku running, the app checks this repository's [Releases](../../../releases) twice a day, downloads a newer version over
 an unmetered network and installs it in the background. It waits while you are using the app or a charge is being recorded. You can check
-at once, or turn it off, under **Manage → Updates**. Without Shizuku the app makes no network connection at all.
+at once, or turn it off, under **Settings → Updates**. Without Shizuku the app makes no network connection at all.
 
 - The app itself has no `INTERNET` permission. A separate process started by Shizuku downloads the file
   ([`UpdateFetcher.kt`](../app/src/main/java/pl/foxsoftware/batterywatch/update/UpdateFetcher.kt)), only over HTTPS and only from GitHub.
@@ -89,8 +106,8 @@ at once, or turn it off, under **Manage → Updates**. Without Shizuku the app m
 
 - **No `INTERNET` permission.** CI checks this in the built APK. The only code that uses the network is the updater above.
 - System data is read with `dumpsys` (`batterystats`, `power`, `alarm`, `jobscheduler`, `deviceidle`, `activity`, `appops`, `companiondevice`)
-  only while the app is open. The 15-minute history sample doesn't call it.
-- Changes run only after you tap. Each one stores the previous value and can be undone. The exception is force stop, which changes no setting.
+  only while the app is open. The 15-minute history sample doesn't call it, except once when a fast drain alert is about to be shown.
+- Changes run only after you tap. Each one stores the previous value and can be undone. The exceptions are force stop, which changes no setting, and resetting the battery statistics.
   Strong restriction, force stop and plan steps ask for confirmation first.
 - With Shizuku, commands run as the shell user, which does have network access. There the guarantee is the code itself:
   a fixed list of commands, no arbitrary input.
@@ -111,7 +128,7 @@ then copy the report, share it as text or save it to Downloads. The app sends no
 - **Instructions and rules:** a verdict, causes backed by numbers, a repair plan and a way to check the result. The AI is told to leave
   protected apps alone and to suggest only changes that can be undone.
 - **Data:** drain since the last charge, settings, suspects with reasons, apps, wakelocks, wakeup reasons, the app's own plan,
-  changes already made, recent days and charging. Missing sources are listed at the end. The report also says when a setting was changed
+  changes already made, recent days, nights and charging. Missing sources are listed at the end. The report also says when a setting was changed
   outside the app and when the statistics were reset without a full charge.
 - **Privacy:** the report contains the names of your apps. Apps from other profiles have no name, and e-mail addresses, accounts and the
   other data listed in the next section are removed. You see the whole text before you copy it.
@@ -145,7 +162,7 @@ pasted answer or in a file and shows what it would change. Only the items you se
 
 ## Bug report
 
-Tap the bug icon at the top of the app, or **Report a problem** on an error message. The app prepares a report in the layout of
+Open **Settings → Help**, or tap **Report a problem** on an error message. The app prepares a report in the layout of
 the GitHub issue form: version, phone model, permissions, Shizuku state and recent errors. You see the whole text first, then copy it,
 share it as `.md` or `.zip`, or save it to Downloads. After an unexpected crash the app offers the report on the next start.
 

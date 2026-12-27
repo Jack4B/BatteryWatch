@@ -29,6 +29,19 @@ enum class BackgroundOp(val op: String, @StringRes val label: Int) {
     }
 }
 
+/** Dane komórkowe (i inne taryfowe) w tle. [code] trafia do dziennika, więc nie wolno go zmieniać. */
+enum class BackgroundData(val code: String) {
+    ALLOWED("allowed"),
+    BLOCKED("blocked"),
+    /** „Nieograniczone użycie danych”: działa też przy włączonym Oszczędzaniu danych. */
+    UNRESTRICTED("unrestricted"),
+    ;
+
+    companion object {
+        fun of(code: String?) = entries.firstOrNull { it.code == code }
+    }
+}
+
 /** Gotowe zestawy ograniczeń. */
 enum class RestrictionProfile(@StringRes val label: Int, @StringRes val description: Int) {
     SAFE(R.string.profile_safe, R.string.profile_safe_desc),
@@ -73,6 +86,7 @@ data class AppControls(
     val dozeUser: Boolean?,
     /** Wyjątek producenta: tylko do pokazania. */
     val dozeSystem: Boolean,
+    val backgroundData: BackgroundData? = null,
 )
 
 /**
@@ -87,6 +101,8 @@ data class AppControls(
 class AppController(
     private val shell: CommandShell,
     private val log: ChangeLog,
+    /** Zasady sieci system trzyma według UID, a nie pakietu; null = brak aplikacji. */
+    private val uidOf: (String) -> Int? = { null },
     private val protectionOf: suspend (String) -> ProtectionReason?,
 ) {
     /** Bieżące ograniczenia jednej aplikacji, do przełączników na jej karcie; null = nie da się odczytać. */
@@ -98,6 +114,7 @@ class AppController(
             bucket = StandbyBucket.of(readBucket(pkg)),
             dozeUser = doze?.first,
             dozeSystem = doze?.second == true,
+            backgroundData = readData(pkg),
         )
     }
 
@@ -112,6 +129,18 @@ class AppController(
 
     suspend fun setDozeException(pkg: String, listed: Boolean): StepResult =
         guarded(pkg, restricting = !listed) { applyDoze(pkg, listed) }
+
+    suspend fun setBackgroundData(pkg: String, allowed: Boolean): StepResult = guarded(pkg, restricting = !allowed) {
+        val before = readData(pkg)
+        when {
+            before == null -> StepResult.Failed(StepFailure.UNREADABLE)
+            (before != BackgroundData.BLOCKED) == allowed -> StepResult.Unchanged
+            else -> {
+                val after = if (allowed) BackgroundData.ALLOWED else BackgroundData.BLOCKED
+                change(ChangeKind.NET, pkg, "", before.code, after.code, dataCommand(uidOf(pkg)!!, before, after)) { readData(pkg)?.code }
+            }
+        }
+    }
 
     suspend fun restrict(pkg: String, profile: RestrictionProfile): AppResult = exclusive {
         refusal(pkg, restricting = true)?.let { return@exclusive AppResult(pkg, listOf(it)) }
@@ -171,6 +200,23 @@ class AppController(
                 if (r.ok && listed != null && listed != wasListed && !packageGone(r.output)) {
                     return@exclusive StepResult.Failed(StepFailure.IGNORED_BY_SYSTEM, r.output)
                 }
+                r
+            }
+            ChangeKind.NET -> {
+                val target = BackgroundData.of(before) ?: BackgroundData.ALLOWED
+                val uid = uidOf(pkg)
+                if (uid == null) {
+                    // Aplikacja odinstalowana, a system usuwa jej zasady razem z nią
+                    log.remove(change.id)
+                    return@exclusive null
+                }
+                val now = readData(pkg) ?: return@exclusive StepResult.Failed(StepFailure.UNREADABLE)
+                if (now == target) {
+                    log.remove(change.id)
+                    return@exclusive null
+                }
+                val r = shell.run(dataCommand(uid, now, target))
+                if (r.ok && readData(pkg) != target) return@exclusive StepResult.Failed(StepFailure.IGNORED_BY_SYSTEM, r.output)
                 r
             }
             else -> return@exclusive StepResult.Failed(StepFailure.COMMAND)
@@ -306,6 +352,26 @@ class AppController(
     private suspend fun readBucket(pkg: String): Int? =
         shell.run("am get-standby-bucket $pkg").takeIf { it.ok }?.let { StandbyBucketParser.parseOne(it.output) }
 
+    /** Lista „blacklist” to blokada w tle, „whitelist” to nieograniczone użycie; aplikacja jest najwyżej na jednej. */
+    private suspend fun readData(pkg: String): BackgroundData? {
+        val uid = uidOf(pkg)?.takeIf { it >= FIRST_APP_UID } ?: return null
+        val blocked = uids("blacklist") ?: return null
+        if (uid in blocked) return BackgroundData.BLOCKED
+        val unrestricted = uids("whitelist") ?: return null
+        return if (uid in unrestricted) BackgroundData.UNRESTRICTED else BackgroundData.ALLOWED
+    }
+
+    /** Odpowiedź: „Restrict background blacklisted UIDs: 10123 10200” albo „…: none”. */
+    private suspend fun uids(list: String): Set<Int>? =
+        shell.run("cmd netpolicy list restrict-background-$list").takeIf { it.ok && "UIDs:" in it.output }
+            ?.output?.substringAfter("UIDs:")?.trim()?.split(Regex("\\s+"))?.mapNotNullTo(mutableSetOf()) { it.toIntOrNull() }
+
+    private fun dataCommand(uid: Int, now: BackgroundData, target: BackgroundData) = "cmd netpolicy " + when (target) {
+        BackgroundData.BLOCKED -> "add restrict-background-blacklist $uid"
+        BackgroundData.UNRESTRICTED -> "add restrict-background-whitelist $uid"
+        BackgroundData.ALLOWED -> "remove restrict-background-${if (now == BackgroundData.UNRESTRICTED) "whitelist" else "blacklist"} $uid"
+    }
+
     /** Czy pakiet jest na liście użytkownika i czy na liście producenta. */
     private suspend fun readDoze(pkg: String): Pair<Boolean, Boolean>? {
         val r = shell.run("cmd deviceidle whitelist")
@@ -335,5 +401,6 @@ class AppController(
     private companion object {
         const val ALLOW = "allow"
         const val IGNORE = "ignore"
+        const val FIRST_APP_UID = 10_000
     }
 }

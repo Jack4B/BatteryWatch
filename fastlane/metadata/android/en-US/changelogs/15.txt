@@ -1,0 +1,1 @@
+New battery alerts: fast drain, hot phone, won't last until morning, changed settings and a night summary. Clearer charts, a chart of nights and a battery life estimate. New Settings screen, more power settings, and blocking background mobile data through Shizuku.

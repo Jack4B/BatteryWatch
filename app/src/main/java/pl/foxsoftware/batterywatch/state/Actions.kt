@@ -9,9 +9,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.foxsoftware.batterywatch.R
 import pl.foxsoftware.batterywatch.data.diag.Diag
+import pl.foxsoftware.batterywatch.domain.Change
 import pl.foxsoftware.batterywatch.domain.ActionExecutor
 import pl.foxsoftware.batterywatch.domain.ActionOutcome
 import pl.foxsoftware.batterywatch.domain.FixAction
+import pl.foxsoftware.batterywatch.domain.Txt
 import pl.foxsoftware.batterywatch.domain.txt
 
 /**
@@ -49,6 +51,8 @@ class Actions(
     }
 
     fun run(action: FixAction) = launch { executor.execute(action) }
+
+    fun setAgain(change: Change, label: Txt) = launch { executor.setAgain(change, label) }
 
     /** Kilka zmian ustawień z planu po kolei; jeden komunikat i jedno „Cofnij” na koniec. */
     fun runAll(actions: List<FixAction>) = launch {

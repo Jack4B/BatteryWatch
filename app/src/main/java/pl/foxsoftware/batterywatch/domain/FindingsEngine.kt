@@ -15,6 +15,8 @@ sealed interface FixAction {
     val label: Txt
 
     data class SetGlobal(val key: String, val value: Int, override val label: Txt) : FixAction
+    /** Settings.Secure, przez uprawnienie WRITE_SECURE_SETTINGS. */
+    data class SetSecure(val key: String, val value: Int, override val label: Txt) : FixAction
     data class SetSystem(val key: String, val value: Int, override val label: Txt) : FixAction
     /** Wymaga Shizuku; bez niego [fallback]. */
     data class ShellCommand(val command: String, val undoCommand: String?, override val label: Txt, val fallback: FixAction?) : FixAction
@@ -55,6 +57,10 @@ data class DeviceSnapshot(
     val chargeCounterUah: Long? = null,
     /** Liczba gotowych kart SIM (fizycznych i eSIM); null = nieznana. */
     val activeSims: Int? = null,
+    /** Tylko te, które na tym telefonie da się odczytać. */
+    val power: Map<PowerSetting, Boolean> = emptyMap(),
+    /** Próg automatycznego Oszczędzania baterii w %; 0 = wyłączone. */
+    val saverLevel: Int? = null,
 )
 
 object FindingsEngine {
