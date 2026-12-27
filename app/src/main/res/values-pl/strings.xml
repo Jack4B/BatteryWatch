@@ -695,6 +695,7 @@
     <string name="preset_howto">Nie masz presetu? Przygotuj raport dla AI i wklej go asystentowi. Na końcu odpowiedzi będzie blok z presetem. Tutaj wczytasz też kopię z pliku.</string>
     <string name="preset_paste">Wklej</string>
     <string name="preset_file">Wczytaj plik</string>
+    <string name="preset_no_picker">Ten telefon nie ma okna wyboru plików. Otwórz plik gdzie indziej, skopiuj tekst i wklej go tutaj.</string>
     <string name="preset_review">Co zmieni preset</string>
     <string name="preset_apply">Zastosuj zaznaczone (%1$d)</string>
     <string name="preset_clear">Zamknij preset</string>

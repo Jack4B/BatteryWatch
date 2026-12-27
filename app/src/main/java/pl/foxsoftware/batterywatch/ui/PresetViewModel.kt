@@ -81,6 +81,9 @@ class PresetViewModel(app: Application) : GraphViewModel(app) {
         load(text)
     }
 
+    /** Telefon bez systemowego okna wyboru plików. */
+    fun noPicker() = graph.messages.show(txt(R.string.preset_no_picker))
+
     private fun load(text: String) {
         job?.cancel()
         when (val r = PresetParser.parse(text)) {

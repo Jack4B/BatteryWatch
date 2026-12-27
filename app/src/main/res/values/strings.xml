@@ -691,6 +691,7 @@
     <string name="preset_howto">No preset yet? Prepare a report for AI and paste it into an assistant. The answer will end with a preset block. You can also load a backup from a file here.</string>
     <string name="preset_paste">Paste</string>
     <string name="preset_file">Load file</string>
+    <string name="preset_no_picker">This phone has no file picker. Open the file elsewhere, copy its text and paste it here.</string>
     <string name="preset_review">What the preset changes</string>
     <string name="preset_apply">Apply selected (%1$d)</string>
     <string name="preset_clear">Close preset</string>

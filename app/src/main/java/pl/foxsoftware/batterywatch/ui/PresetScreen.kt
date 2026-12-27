@@ -1,5 +1,6 @@
 package pl.foxsoftware.batterywatch.ui
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +56,7 @@ fun PresetScreen(onSetup: () -> Unit, vm: PresetViewModel = viewModel()) {
         Text(stringResource(R.string.preset_intro), style = MaterialTheme.typography.bodyLarge)
         FlowRow(Modifier.padding(top = Spacing.gap), horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
             Button(onClick = vm::paste, enabled = !busy) { Text(stringResource(R.string.preset_paste)) }
-            OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy) { Text(stringResource(R.string.preset_file)) }
+            OutlinedButton(onClick = { try { picker.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { vm.noPicker() } }, enabled = !busy) { Text(stringResource(R.string.preset_file)) }
         }
         state.error?.let {
             AppCard(Modifier.padding(top = Spacing.gap), tone = MaterialTheme.status.warning) {
