@@ -61,6 +61,8 @@ class AiReportViewModel(app: Application) : GraphViewModel(app) {
         val d = analysis.value
         val report = d.report ?: return null
         val s = status.value
+        // Świeży odczyt: wspólny stan bywa sprzed ostatniej zmiany, a raport ma pokazać, co obowiązuje teraz
+        val device = graph.reader.snapshot()
         val now = System.currentTimeMillis()
         val charger = graph.reader.charger()
         val input = AiReportInput(
@@ -71,13 +73,14 @@ class AiReportViewModel(app: Application) : GraphViewModel(app) {
             analyzedAt = d.analyzedAt ?: now,
             report = report, suspects = d.suspects, signals = d.signals,
             plan = graph.repairPlan().first(), previousCycle = d.previousCycle,
-            device = s.snapshot, temperatureC = graph.reader.live().temperatureC,
+            device = device, temperatureC = graph.reader.live().temperatureC,
             capacityMah = d.capacityMah, stateOfHealthPct = charger.stateOfHealthPct, cycleCount = charger.cycleCount,
             restricted = s.restricted, trusted = graph.trusted.packages.value, protection = d.protection,
-            changes = graph.changeLog.changes.value.map { c -> AiChange(c.packageName?.let(graph.names::nameOf), c.timestamp, c.title(), c.values()) },
+            changes = graph.changeLog.changes.value.map { c -> AiChange(c.packageName?.let(graph.names::nameOf), c.timestamp, c.title(), c.values(), c.overridden(device)) },
             days = HistoryAnalyzer.daily(graph.historyDb.since(now - HistoryDb.RETENTION_DAYS * 86_400_000L)),
             sessions = graph.chargingDb.sessions(limit = 5),
             userId = Process.myUid() / 100_000,
+            resetBelowFull = d.resetBelowFull,
         )
         return AiReport(
             input, graph.names::name, graph.names::packageOf,

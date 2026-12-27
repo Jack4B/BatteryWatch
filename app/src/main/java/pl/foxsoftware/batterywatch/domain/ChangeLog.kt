@@ -39,6 +39,16 @@ data class Change(
 ) {
     val packageName get() = key.takeIf { kind.aboutApp }
 
+    /** Obecna wartość, gdy po tej zmianie ustawił ją ktoś inny (telefon, inna aplikacja, użytkownik); null = bez zmian albo nie wiadomo. */
+    fun overriddenBy(d: DeviceSnapshot): String? = when {
+        after.isEmpty() -> null
+        kind == ChangeKind.WIFI_SCAN -> d.wifiScanAlways?.let { if (it) "enabled" else "disabled" }
+        key == SavedState.SCREEN_TIMEOUT -> d.screenOffTimeoutMs?.toString()
+        key == SavedState.BRIGHTNESS_MODE -> d.autoBrightness?.let { if (it) "1" else "0" }
+        key == SavedState.BLE_SCAN -> d.bleScanAlways?.let { if (it) "1" else "0" }
+        else -> null
+    }?.takeIf { it != after }
+
     companion object {
         const val LISTED = "listed"
         const val NOT_LISTED = "not_listed"

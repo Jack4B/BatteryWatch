@@ -91,10 +91,24 @@ data class BatteryStatsReport(
     val screenOnPctPerHour: Double
         get() = perHour(dischargedPctScreenOn.toDouble(), screenOnTimeMs)
 
+    /**
+     * Android zeruje statystyki po naładowaniu, ale mogą je wyzerować też inne aplikacje albo sam system w środku cyklu.
+     * @param levelPct poziom baterii w chwili odczytu.
+     * @return najwyższy możliwy poziom baterii przy zerowaniu, gdy na pewno nie było to pełne ładowanie; inaczej null.
+     * Doładowania w międzyczasie mogą ten poziom tylko zawyżyć, więc nie ma fałszywych alarmów.
+     */
+    fun resetBelowFull(levelPct: Int?): Int? {
+        // Długa praca bez żadnego spadku = telefon nie podał spadku, a nie że bateria nic nie zużyła
+        if (levelPct == null || (dischargedPctUpper == 0 && timeOnBatteryMs > 3_600_000L)) return null
+        return (levelPct + dischargedPctUpper).takeIf { it < CHARGED_PCT }
+    }
+
     fun globalOnBatteryScreenOff(component: String): PowerComponent? =
         globalPower[STATE_BATTERY_SCREEN_OFF]?.get(component)
 
     companion object {
+        /** Od tylu procent Android uznaje, że bateria została naładowana, i zaczyna statystyki od nowa. */
+        private const val CHARGED_PCT = 80
         const val STATE_TOTAL = "total"
         const val STATE_BATTERY_SCREEN_ON = "on battery, screen on"
         const val STATE_BATTERY_SCREEN_OFF = "on battery, screen off/doze"

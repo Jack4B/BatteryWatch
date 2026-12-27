@@ -51,6 +51,8 @@ data class DiagnosisState(
     val stopped: Set<String> = emptySet(),
     /** Wynik z poprzedniego cyklu ładowania, do porównania „przed i po”. */
     val previousCycle: PreviousCycle? = null,
+    /** Statystyki wyzerowano bez pełnego ładowania, przy najwyżej tylu % baterii; null = zwykły cykl. */
+    val resetBelowFull: Int? = null,
 )
 
 /** Analiza batterystats i ocena podejrzanych. Jedna naraz; kolejne żądanie w trakcie czeka na tę samą. */
@@ -121,7 +123,7 @@ class AnalysisRepository(
             _state.value = DiagnosisState(
                 report = report, findings = findings, analyzedAt = now, protection = protection, signals = deep,
                 suspects = suspects(report, deep, protection, capacity), capacityMah = capacity,
-                stopped = stoppedIn(report), previousCycle = previous,
+                stopped = stoppedIn(report), previousCycle = previous, resetBelowFull = report.resetBelowFull(snap.levelPct),
             )
             Diag.event("analysis", "apps=${report.apps.size} split=${report.split} missing=${deep.missing}")
         } catch (e: CancellationException) {

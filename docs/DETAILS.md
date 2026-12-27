@@ -111,7 +111,8 @@ then copy the report, share it as text or save it to Downloads. The app sends no
 - **Instructions and rules:** a verdict, causes backed by numbers, a repair plan and a way to check the result. The AI is told to leave
   protected apps alone and to suggest only changes that can be undone.
 - **Data:** drain since the last charge, settings, suspects with reasons, apps, wakelocks, wakeup reasons, the app's own plan,
-  changes already made, recent days and charging. Missing sources are listed at the end.
+  changes already made, recent days and charging. Missing sources are listed at the end. The report also says when a setting was changed
+  outside the app and when the statistics were reset without a full charge.
 - **Privacy:** the report contains the names of your apps. Apps from other profiles have no name, and e-mail addresses, accounts and the
   other data listed in the next section are removed. You see the whole text before you copy it.
 - App and wakelock names lose their formatting characters, and the AI is told to treat them as data, not as instructions.

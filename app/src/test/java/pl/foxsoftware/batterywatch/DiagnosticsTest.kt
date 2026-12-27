@@ -61,6 +61,8 @@ class DiagnosticsTest {
             "java.lang.IllegalStateException: x at pl.foxsoftware.batterywatch.data.ShellRunner.run(ShellRunner.kt:123)",
             "exit=255 Permission Denial: missing android.permission.DUMP",
             "u0a123 / 10:05:50.399 load 1.25 / 0.80 / 0.45",
+            "android.hardware.graphics.composer@2.4-service.oplus: 7%",
+            "android.hardware.power@1.0::IPower",
         )) assertEquals(text, redactor.redactAll(text))
     }
 

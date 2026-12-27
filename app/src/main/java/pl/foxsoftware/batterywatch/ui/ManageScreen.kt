@@ -42,6 +42,7 @@ import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
 import pl.foxsoftware.batterywatch.domain.FindingsEngine
 import pl.foxsoftware.batterywatch.domain.FindingsEngine.fmt
 import pl.foxsoftware.batterywatch.domain.FixAction
+import pl.foxsoftware.batterywatch.domain.Txt
 import pl.foxsoftware.batterywatch.domain.txt
 import pl.foxsoftware.batterywatch.ui.theme.Spacing
 import pl.foxsoftware.batterywatch.update.ReleaseParser
@@ -80,7 +81,7 @@ fun ManageScreen(vm: AppsViewModel, onSetup: () -> Unit) {
             Text(stringResource(R.string.manage_phone_settings), style = MaterialTheme.typography.titleSmall)
             state.settings.forEach { c ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ChangeLine(c, Modifier.weight(1f))
+                    ChangeLine(c, Modifier.weight(1f), c.overridden(state.status.snapshot))
                     TextButton(onClick = { vm.undo(listOf(c.id)) }, enabled = !busy) { Text(stringResource(R.string.undo)) }
                 }
             }
@@ -159,10 +160,11 @@ private fun UpdatesCard(vm: AppsViewModel, shizuku: Boolean) {
 }
 
 @Composable
-private fun ChangeLine(c: Change, modifier: Modifier = Modifier) {
+private fun ChangeLine(c: Change, modifier: Modifier = Modifier, warning: Txt? = null) {
     Column(modifier.padding(vertical = 3.dp)) {
         Text(c.title().asString(), style = MaterialTheme.typography.bodyMedium)
         Hint(c.values().asString())
+        warning?.let { Text(it.asString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     }
 }
 

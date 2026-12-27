@@ -5,7 +5,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.foxsoftware.batterywatch.domain.Change
 import pl.foxsoftware.batterywatch.domain.ChangeKind
+import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
+import pl.foxsoftware.batterywatch.domain.SavedState
 import pl.foxsoftware.batterywatch.domain.ChangeLog
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
@@ -90,5 +93,20 @@ class ChangeLogTest {
         assertTrue(ChangeLog(MemoryStore("{nie json")).changes.value.isEmpty())
         assertTrue(ChangeLog(MemoryStore("[1,null,\"x\"]")).changes.value.isEmpty())
         assertNotNull(ChangeLog(MemoryStore("{nie json")).record(ChangeKind.GLOBAL, "a", "", "1", "0"))
+    }
+
+    /** Telefon albo inna aplikacja potrafi przywrócić ustawienie po zmianie: dziennik nie może udawać, że nadal obowiązuje. */
+    @Test
+    fun settingChangedBySomethingElseIsNoticed() {
+        fun change(kind: ChangeKind, key: String, after: String) = Change(1, kind, key, before = "x", after = after, timestamp = 0)
+        val timeout = change(ChangeKind.SYSTEM, SavedState.SCREEN_TIMEOUT, "30000")
+        assertEquals("60000", timeout.overriddenBy(DeviceSnapshot(screenOffTimeoutMs = 60_000)))
+        assertEquals(null, timeout.overriddenBy(DeviceSnapshot(screenOffTimeoutMs = 30_000)))
+        assertEquals("brak odczytu to nie zmiana", null, timeout.overriddenBy(DeviceSnapshot()))
+        assertEquals("0", change(ChangeKind.SYSTEM, SavedState.BRIGHTNESS_MODE, "1").overriddenBy(DeviceSnapshot(autoBrightness = false)))
+        assertEquals("1", change(ChangeKind.GLOBAL, SavedState.BLE_SCAN, "0").overriddenBy(DeviceSnapshot(bleScanAlways = true)))
+        assertEquals("enabled", change(ChangeKind.WIFI_SCAN, SavedState.WIFI_SCAN_KEY, "disabled").overriddenBy(DeviceSnapshot(wifiScanAlways = true)))
+        assertEquals(null, change(ChangeKind.WIFI_SCAN, SavedState.WIFI_SCAN_KEY, "disabled").overriddenBy(DeviceSnapshot(wifiScanAlways = false)))
+        assertEquals(null, change(ChangeKind.BUCKET, "com.example.a", "40").overriddenBy(DeviceSnapshot(screenOffTimeoutMs = 1)))
     }
 }

@@ -107,7 +107,11 @@ fun DiagnosisScreen(
                 Row(Modifier.padding(vertical = Spacing.small), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         state.analyzedAt?.let {
-                            Hint(stringResource(R.string.diag_since, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))))
+                            val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))
+                            Hint(
+                                state.resetBelowFull?.let { level -> stringResource(R.string.diag_since_reset, level, time) }
+                                    ?: stringResource(R.string.diag_since, time),
+                            )
                         }
                     }
                     TextButton(onClick = vm::analyze, enabled = !state.loading) { Text(stringResource(R.string.diag_reanalyze)) }

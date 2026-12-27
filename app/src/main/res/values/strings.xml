@@ -312,6 +312,7 @@
     <string name="diag_bt_scan">Bluetooth scanning</string>
     <string name="diag_search_hint">Search for an app (name or package)</string>
     <string name="diag_search_clear">Clear search</string>
+    <string name="diag_since_reset">Data since the battery statistics were reset at %1$d%% or less · analyzed at %2$s</string>
     <string name="diag_search_empty">No usage recorded for this app since the last full charge</string>
     <string name="diag_search_results">Results (%1$d)</string>
     <string name="app_detail_on_battery">On battery</string>
@@ -542,6 +543,7 @@
     <string name="change_doze">Battery optimization (Doze)</string>
     <string name="change_timeout">Screen timeout</string>
     <string name="change_from_to">%1$s → %2$s</string>
+    <string name="change_overridden">Now: %1$s. Changed outside BatteryWatch.</string>
     <string name="change_back_to">Undo sets it back to: %1$s</string>
     <string name="act_wifi_btn">Wi-Fi</string>
     <string name="trusted_title">Apps left alone</string>
@@ -675,7 +677,9 @@
     <string name="ai_peak_current">peak current %1$d mA</string>
     <string name="ai_peak_temp">highest temperature %1$.1f °C</string>
     <string name="ai_gaps_title">Limits of this data</string>
-    <string name="ai_gap_short">Only %1$s on battery since the last full charge, so hourly rates are uncertain.</string>
+    <string name="ai_cycle_title_reset">Since the battery statistics were reset</string>
+    <string name="ai_gap_reset">The statistics were reset without a full charge, at %1$d%% battery or less, so they don\'t cover the whole cycle.</string>
+    <string name="ai_gap_short">The data covers only %1$s on battery, so hourly rates are uncertain.</string>
     <string name="ai_gap_sources">Not available: %1$s. App scores may be too low.</string>
     <string name="ai_gap_restricted">It isn\'t known which apps are already restricted in the background.</string>
     <string name="ai_gap_estimates">Battery use by app is estimated by Android and isn\'t a measurement.</string>

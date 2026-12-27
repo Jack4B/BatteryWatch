@@ -147,7 +147,17 @@ class AiReportTest {
     @Test
     fun missingSplitAndShortCycleAreSaidOutLoud() {
         val md = render(input().copy(report = dump.copy(split = DrainSplit.NONE, timeOnBatteryMs = 1_800_000)))
-        assertTrue("Only 30 min on battery" in md)
+        assertTrue("only 30 min on battery" in md)
         assertEquals("–", rowOf(top, md).split(" | ")[3])
+        assertTrue("## Since the last full charge" in md)
+        val reset = render(input().copy(resetBelowFull = 47))
+        assertTrue("## Since the battery statistics were reset" in reset && "at 47% battery or less" in reset)
+        assertFalse("## Since the last full charge" in reset)
+    }
+
+    @Test
+    fun changeOverriddenBySomethingElseIsReported() {
+        val warned = AiChange(null, 0, Txt.Raw("Timeout"), Txt.Raw("1 min → 30 s"), Txt.Res(R.string.change_overridden, listOf("1 min")))
+        assertTrue("Timeout, 1 min → 30 s, Now: 1 min. Changed outside BatteryWatch." in render(input().copy(changes = listOf(warned))))
     }
 }

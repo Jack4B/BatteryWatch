@@ -106,7 +106,8 @@ a potem skopiować raport, udostępnić go jako tekst albo zapisać w Pobranych.
 - **Polecenie i zasady:** ocena, przyczyny z liczbami, plan naprawy i sposób sprawdzenia efektu. AI ma nie ruszać chronionych aplikacji
   i proponować tylko zmiany, które da się cofnąć.
 - **Dane:** zużycie od ostatniego ładowania, ustawienia, podejrzani z powodami, aplikacje, wakelocki, powody wybudzeń, plan aplikacji,
-  zrobione zmiany, ostatnie dni i ładowania. Brakujące źródła są wymienione na końcu.
+  zrobione zmiany, ostatnie dni i ładowania. Brakujące źródła są wymienione na końcu. Raport mówi też, że ustawienie zmieniło się
+  poza aplikacją i że statystyki wyzerowano bez pełnego ładowania.
 - **Prywatność:** raport zawiera nazwy Twoich aplikacji. Aplikacje z innych profili nie mają nazw, a adresy e-mail, konta i inne dane
   z listy w następnym punkcie są usuwane. Przed skopiowaniem widzisz całą treść.
 - Nazwy aplikacji i wakelocków tracą znaki formatowania, a AI ma je traktować jako dane, a nie polecenia.

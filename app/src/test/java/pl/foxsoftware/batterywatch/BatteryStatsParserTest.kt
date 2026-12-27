@@ -29,6 +29,19 @@ class BatteryStatsParserTest {
         assertEquals((757.28 * 1024 * 1024).toLong(), BatteryStatsParser.parseBytes("757,28MB"))
     }
 
+    /** Statystyki wyzerowane w środku cyklu rozpoznajemy tylko wtedy, gdy pełne ładowanie jest wykluczone. */
+    @Test
+    fun resetInTheMiddleOfACycle() {
+        val short = report.copy(timeOnBatteryMs = 540_000, dischargedPctUpper = 1)
+        assertEquals(47, short.resetBelowFull(46))
+        assertEquals(null, short.resetBelowFull(98))
+        assertEquals(null, short.resetBelowFull(null))
+        // 73-75% spadku i 20% teraz: zaczęło się od około 95%
+        assertEquals(null, report.copy(dischargedPctUpper = 75).resetBelowFull(20))
+        // Telefon, który nie podaje spadku
+        assertEquals(null, report.copy(dischargedPctUpper = 0).resetBelowFull(20))
+    }
+
     @Test
     fun summary() {
         assertEquals(13 * 3_600_000L + 14 * 60_000 + 33_828, report.timeOnBatteryMs)

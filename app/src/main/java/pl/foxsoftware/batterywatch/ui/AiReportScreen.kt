@@ -34,7 +34,7 @@ fun AiReportScreen(onSetup: () -> Unit, onReport: () -> Unit, onPreset: () -> Un
     val state by vm.state.collectAsState()
     val analysis by vm.analysis.collectAsState()
     val status by vm.status.collectAsState()
-    LaunchedEffect(analysis.report, analysis.suspects, status.restricted) { vm.rebuild() }
+    LaunchedEffect(analysis.report, analysis.suspects, status.restricted, status.snapshot) { vm.rebuild() }
     LaunchedEffect(status.canDiagnose) { if (status.canDiagnose && analysis.report == null && analysis.error == null) vm.analyze() }
     val chooser = stringResource(R.string.report_share_title)
 

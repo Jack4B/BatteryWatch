@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-27
+
+### Added
+- Manage and the report for AI warn when a phone setting changed by the app was later changed by something else.
+
+### Fixed
+- The report for AI could show phone settings from before the latest change.
+- Diagnosis and the report for AI said "since the last full charge" even when the statistics had been reset in the middle of a cycle. They now say so and give the battery level.
+- A cycle too short to measure no longer erases the earlier result used for the before and after comparison.
+- Hardware service names with a version, e.g. `composer@2.4-service`, were hidden as e-mail addresses.
+
 ## [1.7.0] - 2026-12-27
 
 ### Added

@@ -312,6 +312,7 @@
     <string name="diag_bt_scan">Skanowanie Bluetooth</string>
     <string name="diag_search_hint">Szukaj aplikacji (nazwa lub pakiet)</string>
     <string name="diag_search_clear">Wyczyść wyszukiwanie</string>
+    <string name="diag_since_reset">Dane od wyzerowania statystyk przy najwyżej %1$d%% baterii · analiza %2$s</string>
     <string name="diag_search_empty">Brak danych o zużyciu tej aplikacji od ostatniego pełnego ładowania</string>
     <string name="diag_search_results">Wyniki (%1$d)</string>
     <string name="app_detail_on_battery">Na baterii</string>
@@ -546,6 +547,7 @@
     <string name="change_doze">Optymalizacja baterii (Doze)</string>
     <string name="change_timeout">Wygaszanie ekranu</string>
     <string name="change_from_to">%1$s → %2$s</string>
+    <string name="change_overridden">Teraz: %1$s. Zmienione poza Strażnikiem Baterii.</string>
     <string name="change_back_to">Cofnięcie przywróci: %1$s</string>
     <string name="act_wifi_btn">Wi-Fi</string>
     <string name="trusted_title">Aplikacje, których nie ruszamy</string>
@@ -679,7 +681,9 @@
     <string name="ai_peak_current">najwyższy prąd %1$d mA</string>
     <string name="ai_peak_temp">najwyższa temperatura %1$.1f °C</string>
     <string name="ai_gaps_title">Ograniczenia tych danych</string>
-    <string name="ai_gap_short">Tylko %1$s na baterii od ostatniego pełnego ładowania, więc tempo na godzinę jest niepewne.</string>
+    <string name="ai_cycle_title_reset">Od wyzerowania statystyk baterii</string>
+    <string name="ai_gap_reset">Statystyki wyzerowano bez pełnego ładowania, przy najwyżej %1$d%% baterii, więc nie obejmują całego cyklu.</string>
+    <string name="ai_gap_short">Dane obejmują tylko %1$s na baterii, więc tempo na godzinę jest niepewne.</string>
     <string name="ai_gap_sources">Niedostępne: %1$s. Oceny aplikacji mogą być zaniżone.</string>
     <string name="ai_gap_restricted">Nie wiadomo, które aplikacje są już ograniczone w tle.</string>
     <string name="ai_gap_estimates">Zużycie aplikacji to szacunek Androida, a nie pomiar.</string>

@@ -34,7 +34,8 @@ class Redactor(secrets: Collection<String> = emptyList()) {
             Regex("""(Account\s*\{\s*name=)[^,}]*""") to "$1<account>",
             Regex("""(?i)\b(account(?:_?name)?\s*[=:]\s*)("[^"]*"|[^\s,;})]+)""") to "$1<account>",
             // Limit 64 znaków (tyle dopuszcza standard): bez niego długi ciąg bez spacji sprawdzałby się w czasie kwadratowym
-            Regex("""[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+""") to "<email>",
+            // Usługi sprzętowe Androida też mają małpę, ale po niej wersję: vendor.audio@7.0-service, IComposer@2.4::
+            Regex("""[A-Za-z0-9._%+-]{1,64}@(?!\d+\.\d+(?:-[si]|::))[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+""") to "<email>",
             // SSID w cudzysłowie może mieć spacje; bez cudzysłowu kończy go przecinek albo koniec linii
             Regex("""(?i)\b((?:wifi_?)?ssid\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;})]+)""") to "$1<ssid>",
             Regex("""(?i)(?<![0-9a-f:])(?:[0-9a-f]{2}[-:]){5}[0-9a-f]{2}(?![0-9a-f:])""") to "<mac>",

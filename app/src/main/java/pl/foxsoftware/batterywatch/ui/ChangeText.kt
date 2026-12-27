@@ -6,6 +6,7 @@ import pl.foxsoftware.batterywatch.data.dumps.StandbyBucket
 import pl.foxsoftware.batterywatch.domain.BackgroundOp
 import pl.foxsoftware.batterywatch.domain.Change
 import pl.foxsoftware.batterywatch.domain.ChangeKind
+import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
 import pl.foxsoftware.batterywatch.domain.Txt
 import pl.foxsoftware.batterywatch.domain.txt
 
@@ -25,6 +26,9 @@ fun Change.title(): Txt = when (kind) {
 
 fun Change.values(): Txt =
     if (after.isEmpty()) txt(R.string.change_back_to, value(before)) else txt(R.string.change_from_to, value(before), value(after))
+
+/** Ostrzeżenie, że zmiana już nie obowiązuje, bo wartość zmieniło coś poza aplikacją. */
+fun Change.overridden(device: DeviceSnapshot): Txt? = overriddenBy(device)?.let { txt(R.string.change_overridden, value(it)) }
 
 private fun Change.value(v: String?): Txt = when {
     v == null -> txt(R.string.value_default)

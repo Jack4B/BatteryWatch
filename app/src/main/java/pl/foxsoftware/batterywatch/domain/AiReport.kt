@@ -13,7 +13,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** Zmiana zrobiona w aplikacji, już opisana słowami. */
-data class AiChange(val about: String?, val timestamp: Long, val title: Txt, val values: Txt)
+data class AiChange(val about: String?, val timestamp: Long, val title: Txt, val values: Txt, val warning: Txt? = null)
 
 /** Dane do raportu dla AI. Null i puste listy = brak danych: raport mówi o tym wprost, zamiast podawać zero. */
 data class AiReportInput(
@@ -43,6 +43,8 @@ data class AiReportInput(
     val sessions: List<ChargeSession>,
     /** Użytkownik Androida, którego dotyczy raport. Aplikacje z innych profili zostają bez nazwy. */
     val userId: Int,
+    /** Poziom baterii, przy którym wyzerowano statystyki bez pełnego ładowania; null = zwykły cykl. */
+    val resetBelowFull: Int? = null,
 )
 
 /**
@@ -78,7 +80,7 @@ class AiReport(
         section(R.string.ai_rules_title) { append(t(R.string.ai_rules)) }
         section(R.string.ai_tools_title) { append(t(R.string.ai_tools)) }
         section(R.string.ai_phone_title) { phone() }
-        section(R.string.ai_cycle_title) { cycle() }
+        section(if (input.resetBelowFull == null) R.string.ai_cycle_title else R.string.ai_cycle_title_reset) { cycle() }
         section(R.string.ai_settings_title) { settings() }
         section(R.string.diag_tab_suspects) { suspects() }
         section(R.string.ai_apps_title) { apps() }
@@ -219,7 +221,7 @@ class AiReport(
     private fun StringBuilder.changes() {
         if (input.changes.isEmpty()) return line(t(R.string.ai_changes_none))
         for (c in input.changes.sortedByDescending { it.timestamp }.take(MAX_CHANGES)) {
-            line("- ${date(c.timestamp)}: " + listOfNotNull(c.about?.let(::safe), text(c.title), text(c.values)).joinToString(", "))
+            line("- ${date(c.timestamp)}: " + listOfNotNull(c.about?.let(::safe), text(c.title), text(c.values), c.warning?.let(text)).joinToString(", "))
         }
     }
 
@@ -250,6 +252,7 @@ class AiReport(
 
     private fun StringBuilder.gaps() {
         val gaps = buildList {
+            input.resetBelowFull?.let { add(t(R.string.ai_gap_reset, it)) }
             if (r.timeOnBatteryMs < SHORT_CYCLE_MS) add(t(R.string.ai_gap_short, fmt(r.timeOnBatteryMs)))
             input.signals.missing.takeIf { it.isNotEmpty() }?.let { m -> add(t(R.string.ai_gap_sources, m.joinToString(", ") { t(it.label) })) }
             if (input.restricted == null) add(t(R.string.ai_gap_restricted))
