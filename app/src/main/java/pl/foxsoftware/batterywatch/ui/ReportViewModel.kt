@@ -1,10 +1,7 @@
 package pl.foxsoftware.batterywatch.ui
 
 import android.app.Application
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.net.Uri
-import android.os.Build
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,13 +67,7 @@ class ReportViewModel(app: Application) : GraphViewModel(app) {
 
     private fun withReport(block: suspend (Report) -> Unit) = launchSafely("report") { _state.value.report?.let { block(it) } }
 
-    fun copy() = withReport { r ->
-        val app = getApplication<Application>()
-        app.getSystemService(ClipboardManager::class.java)
-            .setPrimaryClip(ClipData.newPlainText(app.getString(R.string.report_clip_label), r.markdown))
-        // Od Androida 13 potwierdzenie skopiowania pokazuje system
-        if (Build.VERSION.SDK_INT < 33) graph.messages.show(txt(R.string.report_copied))
-    }
+    fun copy() = withReport { r -> copyText(R.string.report_clip_label, r.markdown) }
 
     /** Użytkownik nie chce raportu: przy następnym starcie nie pytamy o tę samą awarię. */
     fun dismissCrash() = graph.diagnostics.dismissCrash()

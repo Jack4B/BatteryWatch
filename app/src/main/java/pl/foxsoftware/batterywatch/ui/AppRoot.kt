@@ -59,7 +59,7 @@ enum class MainTab(val label: Int, val icon: Int) {
 }
 
 /** Ekran nad zakładkami; „Wstecz” wraca do nich. */
-private enum class Overlay(val title: Int) { SETUP(R.string.setup_title), REPORT(R.string.report_title) }
+private enum class Overlay(val title: Int) { SETUP(R.string.setup_title), REPORT(R.string.report_title), AI(R.string.ai_title) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -172,9 +172,10 @@ fun AppRoot(tabRequest: StateFlow<Int?>, onTabHandled: () -> Unit) {
                     when (screen) {
                         Overlay.SETUP.name -> SetupScreen(onDone = { overlay = null })
                         Overlay.REPORT.name -> ReportScreen(report)
+                        Overlay.AI.name -> AiReportScreen(onSetup, onReport)
                         else -> when (MainTab.valueOf(screen)) {
                             MainTab.OVERVIEW -> OverviewScreen(apps::open, { tab = MainTab.DIAGNOSIS.ordinal }, onSetup, onReport)
-                            MainTab.DIAGNOSIS -> DiagnosisScreen(apps::open, { pending = it }, onSetup, onReport)
+                            MainTab.DIAGNOSIS -> DiagnosisScreen(apps::open, { pending = it }, onSetup, onReport, onAi = { overlay = Overlay.AI })
                             MainTab.MANAGE -> ManageScreen(apps, onSetup)
                             MainTab.CHARGING -> ChargingScreen()
                             MainTab.HISTORY -> HistoryScreen()

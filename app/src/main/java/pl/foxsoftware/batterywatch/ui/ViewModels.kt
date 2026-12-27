@@ -1,7 +1,11 @@
 package pl.foxsoftware.batterywatch.ui
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.net.Uri
+import android.os.Build
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -37,6 +41,13 @@ abstract class GraphViewModel(app: Application) : AndroidViewModel(app) {
             Diag.error(tag, e)
             graph.messages.show(txt(R.string.msg_error, e.message ?: e.javaClass.simpleName), reportable = true)
         }
+    }
+
+    protected fun copyText(@StringRes label: Int, text: String) {
+        val app = getApplication<Application>()
+        app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(app.getString(label), text))
+        // Od Androida 13 potwierdzenie skopiowania pokazuje system
+        if (Build.VERSION.SDK_INT < 33) graph.messages.show(txt(R.string.report_copied))
     }
 
     protected fun exportCsv(uri: Uri, build: () -> String) = launchSafely("export") {

@@ -98,6 +98,19 @@ Każdy APK w Releases buduje GitHub Actions z oznaczonego tagu, razem z sumą SH
 gh attestation verify BatteryWatch-*.apk --repo Jack4B/BatteryWatch
 ```
 
+## Raport dla AI
+
+**Diagnoza → Plan naprawy → Raport dla AI** składa jeden tekst do wklejenia w dowolnego asystenta AI. Możesz dopisać własne pytanie,
+a potem skopiować raport, udostępnić go jako tekst albo zapisać w Pobranych. Aplikacja niczego sama nie wysyła i nie wykonuje odpowiedzi AI.
+
+- **Polecenie i zasady:** ocena, przyczyny z liczbami, plan naprawy i sposób sprawdzenia efektu. AI ma nie ruszać chronionych aplikacji
+  i proponować tylko zmiany, które da się cofnąć.
+- **Dane:** zużycie od ostatniego ładowania, ustawienia, podejrzani z powodami, aplikacje, wakelocki, powody wybudzeń, plan aplikacji,
+  zrobione zmiany, ostatnie dni i ładowania. Brakujące źródła są wymienione na końcu.
+- **Prywatność:** raport zawiera nazwy Twoich aplikacji. Aplikacje z innych profili nie mają nazw, a adresy e-mail, konta i inne dane
+  z listy w następnym punkcie są usuwane. Przed skopiowaniem widzisz całą treść.
+- Nazwy aplikacji i wakelocków tracą znaki formatowania, a AI ma je traktować jako dane, a nie polecenia.
+
 ## Raport błędu
 
 Dotknij ikony robaka u góry aplikacji albo **Zgłoś błąd** przy komunikacie o błędzie. Aplikacja przygotuje raport w układzie

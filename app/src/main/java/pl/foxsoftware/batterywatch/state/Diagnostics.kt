@@ -124,8 +124,11 @@ class Diagnostics(private val context: Context) {
         args.joinToString(" ") to text
     }
 
-    fun fileName(extension: String): String =
-        "batterywatch-report-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + "." + extension
+    /** Usuwa dane osobowe z tekstu, który ma opuścić telefon. */
+    fun redact(text: String): String = redactor.redact(text)
+
+    fun fileName(extension: String, prefix: String = "batterywatch-report"): String =
+        "$prefix-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + "." + extension
 
     fun zip(report: Report): ByteArray = ReportBuilder.zip(
         listOfNotNull("report.md" to report.markdown, "events.log" to report.log, report.crash?.let { "crash.txt" to it }),

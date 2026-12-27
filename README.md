@@ -51,6 +51,7 @@ The battery statistics reader, charging monitor, history and repair plan come fr
 | **Protected apps** | launcher, keyboards, phone, SMS, accessibility, watch and car apps reported by the system | also the alarm clock, Shizuku, phone makers' battery managers, and known watch and car apps the system doesn't report |
 | **Updates** | manual | in the background from GitHub, through Shizuku |
 | **Setup** | "Missing permissions" banner | step-by-step screen |
+| **Report for AI** | none | your data with ready instructions, to paste into any AI assistant |
 | **Reporting a problem** | by hand | report prepared in the app, personal data removed |
 | **Android 12–15** | no per-app battery use | works |
 
@@ -91,6 +92,10 @@ phone, SMS, accessibility services, watch apps or core system parts. [More about
 **How does it update without an internet permission?**
 A separate process started by Shizuku downloads the file, only from GitHub. You can turn this off under **Manage → Updates**.
 [How it works](docs/DETAILS.md#updates).
+
+**How do I ask an AI for advice?**
+Open **Diagnosis → Repair plan → Report for AI**, then copy the report or share it with an assistant such as Claude, ChatGPT or Gemini.
+The app sends nothing by itself. [What the report contains](docs/DETAILS.md#report-for-ai).
 
 **What does "Fast drain" mean?**
 The phone loses more than 1.5% per hour with the screen off. It rates battery use since the last charge, not the condition of the battery.

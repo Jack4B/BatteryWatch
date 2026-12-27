@@ -103,6 +103,19 @@ Every Release APK is built by GitHub Actions from a tagged commit, with a SHA-25
 gh attestation verify BatteryWatch-*.apk --repo Jack4B/BatteryWatch
 ```
 
+## Report for AI
+
+**Diagnosis → Repair plan → Report for AI** puts together one text to paste into any AI assistant. You can add your own question,
+then copy the report, share it as text or save it to Downloads. The app sends nothing by itself and never carries out the AI's answer.
+
+- **Instructions and rules:** a verdict, causes backed by numbers, a repair plan and a way to check the result. The AI is told to leave
+  protected apps alone and to suggest only changes that can be undone.
+- **Data:** drain since the last charge, settings, suspects with reasons, apps, wakelocks, wakeup reasons, the app's own plan,
+  changes already made, recent days and charging. Missing sources are listed at the end.
+- **Privacy:** the report contains the names of your apps. Apps from other profiles have no name, and e-mail addresses, accounts and the
+  other data listed in the next section are removed. You see the whole text before you copy it.
+- App and wakelock names lose their formatting characters, and the AI is told to treat them as data, not as instructions.
+
 ## Bug report
 
 Tap the bug icon at the top of the app, or **Report a problem** on an error message. The app prepares a report in the layout of
