@@ -456,6 +456,7 @@
     <string name="sheet_bucket_title">Jak często może działać w tle</string>
     <string name="sheet_bucket_hint">Android sam to zmienia zależnie od tego, jak używasz aplikacji. Otwarcie aplikacji przywraca ją do Aktywnych.</string>
     <string name="sheet_bucket_exempted">System trzyma tę aplikację poza limitami, bo jest wyłączona z optymalizacji baterii. Najpierw zdejmij ten wyjątek.</string>
+    <string name="sheet_buckets_off">Kubełki czuwania są wyłączone w całym telefonie. Włącz w Ustawieniach Adaptacyjną baterię, żeby móc je zmieniać.</string>
     <string name="bucket_exempted">Bez limitów</string>
     <string name="bucket_active">Aktywna</string>
     <string name="bucket_working_set">Regularna</string>
@@ -510,6 +511,8 @@
     <string name="fail_bad_package">nieprawidłowa nazwa pakietu</string>
     <string name="fail_unreadable">nie udało się odczytać obecnego stanu, więc zmiany nie dałoby się cofnąć</string>
     <string name="fail_ignored">system zignorował zmianę</string>
+    <string name="fail_bucket_exempt">kubełka nie da się zmienić, bo aplikacja jest wyłączona z optymalizacji baterii</string>
+    <string name="fail_buckets_off">kubełki czuwania są wyłączone w telefonie (Adaptacyjna bateria)</string>
     <string name="fail_system_exception">Wyjątek z optymalizacji baterii dodał producent i nie da się go usunąć.</string>
     <string name="fail_command">telefon odrzucił polecenie</string>
     <string name="fail_command_output">telefon odpowiedział: %1$s</string>

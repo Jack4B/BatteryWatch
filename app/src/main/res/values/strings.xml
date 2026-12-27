@@ -454,6 +454,7 @@
     <string name="sheet_bucket_title">How often it may work in the background</string>
     <string name="sheet_bucket_hint">Android changes this by itself, depending on how you use the app. Opening the app moves it back to Active.</string>
     <string name="sheet_bucket_exempted">The system keeps this app exempt from limits because it\'s excluded from battery optimization. Remove that exception first.</string>
+    <string name="sheet_buckets_off">Standby buckets are turned off on the whole phone. Turn on Adaptive Battery in Settings to change them.</string>
     <string name="bucket_exempted">Exempt from limits</string>
     <string name="bucket_active">Active</string>
     <string name="bucket_working_set">Working set</string>
@@ -506,6 +507,8 @@
     <string name="fail_bad_package">the package name is invalid</string>
     <string name="fail_unreadable">the current state couldn\'t be read, so the change couldn\'t be undone later</string>
     <string name="fail_ignored">the system ignored the change</string>
+    <string name="fail_bucket_exempt">the standby bucket can\'t be changed because the app is excluded from battery optimization</string>
+    <string name="fail_buckets_off">standby buckets are turned off on this phone (Adaptive Battery)</string>
     <string name="fail_system_exception">The manufacturer added the battery optimization exception and it can\'t be removed.</string>
     <string name="fail_command">the phone rejected the command</string>
     <string name="fail_command_output">the phone answered: %1$s</string>

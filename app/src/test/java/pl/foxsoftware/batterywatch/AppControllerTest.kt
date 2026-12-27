@@ -39,6 +39,7 @@ class FakePhone : CommandShell {
     var failOn: String? = null
     /** Polecenia zawierające ten tekst zwracają 0, ale nic nie robią. */
     var ignoreOn: String? = null
+    var bucketsOff = false
     /** Połączenie z Shizuku zrywa się po wykonaniu polecenia. */
     var loseOn: String? = null
 
@@ -48,7 +49,7 @@ class FakePhone : CommandShell {
     fun state() = Triple(ops.filterValues { it != "default" }, buckets.toMap(), userWhitelist.toSet())
     val writes get() = commands.filter { " set" in it || "force-stop" in it || Regex("whitelist [+-]").containsMatchIn(it) }
 
-    private fun bucket(pkg: String) = if (pkg in userWhitelist || pkg in systemWhitelist) 5 else buckets[pkg]
+    private fun bucket(pkg: String) = if (bucketsOff || pkg in userWhitelist || pkg in systemWhitelist) 5 else buckets[pkg]
 
     override suspend fun run(command: String): ShellResult {
         commands += command
@@ -170,6 +171,17 @@ class AppControllerTest {
         assertEquals(1, r.changes.size)
         assertEquals(StepFailure.COMMAND, r.failures.single().reason)
         assertEquals(listOf(ChangeKind.APP_OP), log.changes.value.map { it.kind })
+    }
+
+    /** Kubełek 5 ma dwie przyczyny: wyjątek tej aplikacji albo kubełki wyłączone w całym telefonie. */
+    @Test
+    fun exemptBucketSaysWhy() = runBlocking {
+        phone.userWhitelist += pkg
+        assertEquals(StepFailure.BUCKET_EXEMPT, apps.restrict(pkg, RestrictionProfile.SAFE).failures.single().reason)
+        phone.userWhitelist -= pkg
+        phone.bucketsOff = true
+        assertEquals(StepFailure.BUCKETS_OFF, apps.restrict(pkg, RestrictionProfile.SAFE).failures.single().reason)
+        assertTrue(phone.commands.none { it.startsWith("am set-standby-bucket") })
     }
 
     /** Kod wyjścia 0 to za mało: przed uznaniem sukcesu sprawdzamy stan. */

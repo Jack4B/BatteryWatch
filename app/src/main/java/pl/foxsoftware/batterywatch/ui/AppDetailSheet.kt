@@ -145,7 +145,15 @@ private fun Controls(state: AppSheetState, vm: AppsViewModel, onSetup: () -> Uni
         TextButton(onClick = { advanced = !advanced }) { Text(stringResource(if (advanced) R.string.collapse else R.string.sheet_advanced)) }
         if (advanced) Column {
             Text(stringResource(R.string.sheet_bucket_title), style = MaterialTheme.typography.titleSmall)
-            Hint(stringResource(if (c.bucket == StandbyBucket.EXEMPTED) R.string.sheet_bucket_exempted else R.string.sheet_bucket_hint))
+            Hint(
+                stringResource(
+                    when {
+                        c.bucket != StandbyBucket.EXEMPTED -> R.string.sheet_bucket_hint
+                        c.dozeUser == false && !c.dozeSystem -> R.string.sheet_buckets_off
+                        else -> R.string.sheet_bucket_exempted
+                    },
+                ),
+            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
                 StandbyBucket.selectable.forEach { b ->
                     FilterChip(

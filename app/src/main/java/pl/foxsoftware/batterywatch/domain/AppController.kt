@@ -44,6 +44,10 @@ enum class StepFailure(@StringRes val label: Int) {
     UNREADABLE(R.string.fail_unreadable),
     /** Polecenie przeszło, ale stan się nie zmienił (np. system trzyma aplikację w wyjątkach). */
     IGNORED_BY_SYSTEM(R.string.fail_ignored),
+    /** Kubełka nie da się zmienić, dopóki aplikacja jest wyjątkiem z optymalizacji baterii. */
+    BUCKET_EXEMPT(R.string.fail_bucket_exempt),
+    /** Kubełki są wyłączone w całym telefonie (Adaptacyjna bateria), system zwraca wtedy 5 dla każdej aplikacji. */
+    BUCKETS_OFF(R.string.fail_buckets_off),
     /** Wyjątek z Doze wpisał producent; tego nie zmieniamy. */
     SYSTEM_EXCEPTION(R.string.fail_system_exception),
     COMMAND(R.string.fail_command),
@@ -193,7 +197,16 @@ class AppController(
             before = readBucket(pkg) ?: return StepResult.Failed(StepFailure.UNREADABLE)
         }
         if (before == bucket) return StepResult.Unchanged
-        if (before == StandbyBucket.EXEMPTED.value) return StepResult.Failed(StepFailure.IGNORED_BY_SYSTEM)
+        if (before == StandbyBucket.EXEMPTED.value) {
+            val doze = readDoze(pkg)
+            return StepResult.Failed(
+                when {
+                    doze == null -> StepFailure.IGNORED_BY_SYSTEM
+                    doze.first || doze.second -> StepFailure.BUCKET_EXEMPT
+                    else -> StepFailure.BUCKETS_OFF
+                },
+            )
+        }
         return change(ChangeKind.BUCKET, pkg, "", before.toString(), bucket.toString(), "am set-standby-bucket $pkg $bucket") {
             readBucket(pkg)?.toString()
         }
