@@ -28,6 +28,13 @@ body:
     attributes:
       label: Output of setup_permissions.sh
       render: shell
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics / Diagnostyka
+      description: |
+        In the app tap the bug icon at the top, check the preview and choose Copy. Paste the report here.
+        W aplikacji dotknij ikony robaka u góry, sprawdź podgląd i wybierz Kopiuj. Wklej raport tutaj.
   - type: markdown
     attributes:
       value: |
