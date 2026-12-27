@@ -39,7 +39,7 @@ def wait(what, probe, seconds=60):
         time.sleep(2)
     shot("failure")
     log = adb("logcat", "-d", "-b", "main,system,crash").splitlines()
-    print("\n".join([l for l in log if PKG in l or "AndroidRuntime" in l][-80:]))
+    print("\n".join([l[:300] for l in log if (PKG in l and "NodeInfoDumper" not in l) or " E AndroidRuntime" in l][-80:]))
     print("on screen:", re.findall(r'(?: text| content-desc)="([^"]+)"', ui()))
     raise SystemExit(f"FAIL {what}")
 
@@ -48,12 +48,12 @@ def ui():
     return sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml")
 
 
-def find(text):
-    """Środek elementu o danym tekście albo opisie."""
+def find(text, below=0, above=10_000):
+    """Środek elementu o danym tekście albo opisie, w podanym zakresie wysokości."""
     for node in re.findall(r"<node [^>]*>", ui()):
         if f' text="{text}"' in node or f' content-desc="{text}"' in node:
             x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
-            if x2 > x1 and y2 > y1:
+            if x2 > x1 and y2 > y1 and below <= y1 < above:
                 return (x1 + x2) // 2, (y1 + y2) // 2
     return None
 
@@ -91,9 +91,9 @@ def shot(name):
 def tab(index, expected):
     # Pierwszy start otwiera konfigurację; ekrany pamiętają przewinięcie, więc wracamy na górę
     sh(f"am start -W -n {PKG}/.MainActivity --ei tab {index}")
-    if wait(f"tab: {expected}", lambda: find("Setup") and "setup" or find(expected)) == "setup":
+    if wait(f"tab: {expected}", lambda: find("Back") and "setup" or find(expected, above=350)) == "setup":
         tap("Back", scrolling=False)
-        wait(f"tab after setup: {expected}", lambda: find(expected))
+        wait(f"tab after setup: {expected}", lambda: find(expected, above=350))
     w, h = size()
     for _ in range(3):
         sh(f"input swipe {w // 2} {h * 3 // 10} {w // 2} {h * 7 // 10} 80")
@@ -151,6 +151,7 @@ print("OK   shell command formats")
 
 adb("install", "-r", "-g", apk, check=True)
 sh(f"for p in DUMP BATTERY_STATS WRITE_SECURE_SETTINGS PACKAGE_USAGE_STATS; do pm grant {PKG} android.permission.$p; done")
+sh(f"appops set {PKG} GET_USAGE_STATS allow; appops set {PKG} WRITE_SETTINGS allow")
 sh("dumpsys battery unplug; dumpsys battery set level 40")
 seed()
 adb("logcat", "-c")

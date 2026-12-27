@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 - Notifications about detected charging and finished updates never appeared on Android 12.
+- Tapping a notification while the app was open restarted its screen instead of switching the tab.
 
 ## [1.7.1] - 2026-12-27
 
