@@ -46,6 +46,7 @@ import pl.foxsoftware.batterywatch.MainActivity
 import pl.foxsoftware.batterywatch.R
 import pl.foxsoftware.batterywatch.data.DeviceReader
 import pl.foxsoftware.batterywatch.data.LiveBattery
+import pl.foxsoftware.batterywatch.data.diag.Diag
 import kotlin.math.abs
 
 /** Wartości, które użytkownik może pokazać w dymku (w tej kolejności). */
@@ -139,14 +140,24 @@ class OverlayService : Service() {
         )
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Najpierw startForeground: usługa uruchomiona przez startForegroundService musi to zrobić zawsze
-        val n = buildNotification()
+    /** Odmowa systemu (np. wznowienie usługi w tle) kończy usługę, a nie całą aplikację. */
+    private fun enterForeground(n: Notification): Boolean = try {
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIF_ID, n)
         }
+        true
+    } catch (e: Exception) {
+        Diag.error("overlay", e)
+        shutdown()
+        false
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Najpierw startForeground: usługa uruchomiona przez startForegroundService musi to zrobić zawsze
+        val n = buildNotification()
+        if (!enterForeground(n)) return START_NOT_STICKY
         if (intent?.action == ACTION_STOP || !prefs.enabled || !Settings.canDrawOverlays(this)) {
             if (intent?.action == ACTION_STOP) prefs.enabled = false
             shutdown()
@@ -309,7 +320,7 @@ class OverlayService : Service() {
     private fun openApp() {
         startActivity(
             Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_LIVE)
+                .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_OVERVIEW)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         )
     }
@@ -354,7 +365,7 @@ class OverlayService : Service() {
     private fun buildNotification(): Notification {
         val open = PendingIntent.getActivity(
             this, 10,
-            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_LIVE),
+            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_OVERVIEW),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val hide = PendingIntent.getService(

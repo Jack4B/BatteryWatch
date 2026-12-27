@@ -30,7 +30,9 @@ import pl.foxsoftware.batterywatch.data.ChargingDb
 import pl.foxsoftware.batterywatch.data.ChargingPrefs
 import pl.foxsoftware.batterywatch.data.DeviceReader
 import pl.foxsoftware.batterywatch.data.Plug
+import pl.foxsoftware.batterywatch.data.diag.Diag
 import pl.foxsoftware.batterywatch.domain.ChargeSample
+import pl.foxsoftware.batterywatch.state.graph
 
 /**
  * Usługa pierwszoplanowa działająca tylko, gdy telefon jest podłączony do zasilania.
@@ -65,9 +67,9 @@ class ChargingMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        db = ChargingDb(this)
-        reader = DeviceReader(this)
-        prefs = ChargingPrefs(this)
+        db = graph.chargingDb
+        reader = graph.reader
+        prefs = graph.chargingPrefs
         createChannels(this)
         registerReceiver(unplugReceiver, IntentFilter(Intent.ACTION_POWER_DISCONNECTED))
     }
@@ -79,11 +81,7 @@ class ChargingMonitorService : Service() {
             return START_NOT_STICKY
         }
         val n = buildNotification(getString(R.string.notif_starting), null)
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIF_ID, n)
-        }
+        if (!enterForeground(n)) return START_NOT_STICKY
         val startLoop = synchronized(this) {
             // Ponowny start tej samej instancji po finish() (zanim system ją zniszczył): nowa sesja.
             // Poprzednia pętla zobaczy inną sesję i skończy się sama.
@@ -104,6 +102,23 @@ class ChargingMonitorService : Service() {
             scope.launch { loop(startLoop) }
         }
         return START_STICKY
+    }
+
+    /**
+     * System może odmówić pierwszego planu, np. gdy sam wznawia usługę (START_STICKY) z aplikacją w tle.
+     * Wyjątek zamknąłby wtedy całą aplikację, więc kończymy tylko usługę; monitor ruszy przy następnej okazji.
+     */
+    private fun enterForeground(n: Notification): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, n)
+        }
+        true
+    } catch (e: Exception) {
+        Diag.error("charging", e)
+        stopSelf()
+        false
     }
 
     private suspend fun loop(gen: Int) {

@@ -161,6 +161,11 @@ class ChargingPrefs(context: Context) {
         get() = sp.getBoolean("suppressed", false)
         set(v) = sp.edit().putBoolean("suppressed", v).apply()
 
+    /** Pojemność fabryczna z ostatniej Diagnozy (0 = nieznana), żeby analiza ładowania nie czekała na kolejną. */
+    var designCapacityMah: Int
+        get() = sp.getInt("design_capacity", 0)
+        set(v) = sp.edit().putInt("design_capacity", v).apply()
+
     /** Ostatnia nieudana próba startu w tle (system zablokował usługę pierwszoplanową). */
     var lastAutoStartFailedAt: Long
         get() = sp.getLong("auto_fail", 0)

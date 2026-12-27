@@ -58,7 +58,7 @@ object ChargingAnalyzer {
     /** Przerwy dłuższe niż to (np. zabity proces) nie są liczone jako czas ładowania. */
     private const val MAX_GAP_MS = 120_000L
 
-    fun summarize(samples: List<ChargeSample>, capacityHintMah: Int = 5500): ChargeSummary? {
+    fun summarize(samples: List<ChargeSample>, capacityHintMah: Int? = null): ChargeSummary? {
         if (samples.size < 2) return null
         val first = samples.first()
         val last = samples.last()
@@ -134,7 +134,7 @@ object ChargingAnalyzer {
      * Najpierw z tempa zmiany poziomu w ostatnich 10 min, a gdy poziom stoi, z prądu.
      * Powyżej 80% prąd maleje, więc wynik z prądu to dolna granica.
      */
-    fun etaToFull(samples: List<ChargeSample>, capacityMah: Int): Long? {
+    fun etaToFull(samples: List<ChargeSample>, capacityMah: Int?): Long? {
         val last = samples.lastOrNull() ?: return null
         if (last.levelPct >= 100 || last.status != STATUS_CHARGING) return null
         val windowStart = samples.lastOrNull { last.timestamp - it.timestamp >= 10 * 60_000 }
@@ -144,7 +144,8 @@ object ChargingAnalyzer {
             if (gained >= 2 && h > 0) return ((100 - last.levelPct) / (gained / h) * 3_600_000).toLong()
         }
         val recentMa = samples.takeLast(6).map { it.currentMa }.average()
-        if (recentMa < 50) return null
+        // Bez znanej pojemności nie zgadujemy: szacunek pojawi się, gdy poziom zacznie rosnąć
+        if (recentMa < 50 || capacityMah == null) return null
         val remainingMah = capacityMah * (100 - last.levelPct) / 100.0
         return (remainingMah / recentMa * 3_600_000).toLong()
     }
