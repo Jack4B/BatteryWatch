@@ -9,6 +9,21 @@ import pl.foxsoftware.batterywatch.data.AppUsage
 import pl.foxsoftware.batterywatch.data.BatteryStatsParser
 import pl.foxsoftware.batterywatch.data.PowerComponent
 import pl.foxsoftware.batterywatch.data.TimedEntry
+import pl.foxsoftware.batterywatch.data.dumps.AlarmDump
+import pl.foxsoftware.batterywatch.data.dumps.AlarmStats
+import pl.foxsoftware.batterywatch.data.dumps.CrashingProcess
+import pl.foxsoftware.batterywatch.data.dumps.DeviceIdle
+import pl.foxsoftware.batterywatch.data.dumps.JobDump
+import pl.foxsoftware.batterywatch.data.dumps.JobStats
+import pl.foxsoftware.batterywatch.data.dumps.LiveWakeLock
+import pl.foxsoftware.batterywatch.data.dumps.PowerDump
+import pl.foxsoftware.batterywatch.data.dumps.RunningService
+import pl.foxsoftware.batterywatch.domain.Change
+import pl.foxsoftware.batterywatch.domain.ChangeKind
+import pl.foxsoftware.batterywatch.domain.DeepSignals
+import pl.foxsoftware.batterywatch.domain.DrainSuspectsEngine
+import pl.foxsoftware.batterywatch.ui.title
+import pl.foxsoftware.batterywatch.ui.values
 import pl.foxsoftware.batterywatch.domain.ChargeSummary
 import pl.foxsoftware.batterywatch.domain.ChargingAnalyzer
 import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
@@ -142,4 +157,54 @@ class TranslationsTest {
         minutesAtFull = 90.0, minutesPaused = 15.0, throttledMinutes = 5.0, screenOnFraction = 0.5,
         avgMaScreenOn = 800, avgMaScreenOff = 1800, timeTo80Ms = 3_600_000, etaFullMs = null,
     )
+
+    /** Każdy powód i każda wartość z oceny podejrzanych: z pełnym zestawem danych pojawiają się prawie wszystkie. */
+    @Test
+    fun suspectsRenderInAllLanguages() {
+        val hour = 3_600_000L
+        val report = BatteryStatsParser.parse(javaClass.classLoader!!.getResource("batterystats_cph2609.txt")!!.readText())
+        val uid = report.apps.maxBy { it.onBatteryScreenOffMah }.uid
+        val pkg = "com.example.x"
+        for (heldMs in listOf(hour, null)) for (doze in listOf(setOf(pkg), emptySet())) {
+            val s = DrainSuspectsEngine.score(
+                uid, pkg, report.copy(partialWakelocks = listOf(TimedEntry("u0a${uid - 10000}", "w", 3 * hour, 5))),
+                DeepSignals(
+                    power = PowerDump(null, listOf(LiveWakeLock("PARTIAL_WAKE_LOCK", "t", uid, null, heldMs, true))),
+                    idle = DeviceIdle(null, null, emptySet(), doze),
+                    alarms = AlarmDump(hour, listOf(AlarmStats(pkg, uid, 100, 0, null))),
+                    jobs = JobDump(hour, listOf(JobStats(pkg, uid, 100, mapOf("timeout" to 5), 9))),
+                    services = listOf(RunningService(pkg, ".S", uid / 100_000, true, true, 2 * hour, 9, 0)),
+                    crashes = listOf(CrashingProcess(pkg, uid, 5, true)),
+                ),
+                { "X" }, { null }, 5000,
+            )
+            assertTrue(s.reasons.size >= 8)
+            assertRenders(s.reasons + s.metrics.mapNotNull { it.value })
+        }
+    }
+
+    @Test
+    fun changesRenderInAllLanguages() {
+        val changes = listOf(
+            Change(1, ChangeKind.APP_OP, "com.a", "WAKE_LOCK", "default", "ignore", 1), Change(2, ChangeKind.BUCKET, "com.a", "", "10", "40", 1),
+            Change(3, ChangeKind.DOZE, "com.a", "", Change.LISTED, Change.NOT_LISTED, 1), Change(4, ChangeKind.WIFI_SCAN, "wifi_scan", "", "enabled", "disabled", 1),
+            Change(5, ChangeKind.GLOBAL, "ble_scan_always_enabled", "", null, "0", 1), Change(6, ChangeKind.SYSTEM, "screen_off_timeout", "", "600000", "", 1),
+        )
+        assertRenders(changes.flatMap { listOf(it.title(), it.values()) })
+        assertEquals("Blokowanie snu telefonu", render(changes[0].title(), "pl"))
+        assertEquals("dozwolone → zablokowane", render(changes[0].values(), "pl"))
+    }
+
+    /** Polski ma formy „few” i „many”; bez nich Android wziąłby „other” i powstałoby „2 aplikacji”. */
+    @Test
+    fun pluralsHaveFormsRequiredByTheLanguage() {
+        fun plurals(dir: String) = Regex("(?s)<plurals name=\"(\\w+)\">(.*?)</plurals>").findAll(File("src/main/res/$dir/strings.xml").readText())
+            .associate { m -> m.groupValues[1] to Regex("quantity=\"(\\w+)\"").findAll(m.groupValues[2]).map { it.groupValues[1] }.toSet() }
+        val en = plurals("values")
+        val pl = plurals("values-pl")
+        assertTrue(en.isNotEmpty())
+        assertEquals(en.keys, pl.keys)
+        for ((k, forms) in en) assertTrue(k, forms.containsAll(setOf("one", "other")))
+        for ((k, forms) in pl) assertTrue(k, forms.containsAll(setOf("one", "few", "many", "other")))
+    }
 }

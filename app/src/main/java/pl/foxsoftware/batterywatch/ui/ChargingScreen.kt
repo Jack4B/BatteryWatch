@@ -14,12 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,7 +30,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import pl.foxsoftware.batterywatch.R
+import pl.foxsoftware.batterywatch.ui.theme.status
 import pl.foxsoftware.batterywatch.data.ChargeSession
 import pl.foxsoftware.batterywatch.data.ChargerInfo
 import pl.foxsoftware.batterywatch.domain.ChargeNote
@@ -44,10 +43,10 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun ChargingScreen(vm: MainViewModel) {
-    val state by vm.charging.collectAsState()
-    val active by vm.chargingActive.collectAsState()
-    val settings by vm.chargingSettings.collectAsState()
+fun ChargingScreen(vm: ChargingViewModel = viewModel()) {
+    val state by vm.state.collectAsState()
+    val active by vm.active.collectAsState()
+    val settings by vm.settings.collectAsState()
     val ctx = LocalContext.current
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -59,12 +58,12 @@ fun ChargingScreen(vm: MainViewModel) {
 
     LaunchedEffect(Unit) {
         ensureNotifications()
-        vm.refreshCharging(full = true)
+        vm.refresh(full = true)
     }
     // Odświeżanie co 10 s tylko, gdy ekran jest widoczny; po powrocie z tła od razu
-    RepeatWhileVisible(ChargingMonitorInterval) { vm.refreshCharging() }
+    RepeatWhileVisible(ChargingMonitorInterval) { vm.refresh() }
     // Po starcie/zatrzymaniu usługi przeładuj od razu
-    LaunchedEffect(active) { vm.refreshCharging(full = active == null) }
+    LaunchedEffect(active) { vm.refresh(full = active == null) }
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         MonitorCard(
@@ -73,8 +72,8 @@ fun ChargingScreen(vm: MainViewModel) {
             activeSince = state.sessions.firstOrNull { it.id == active }?.startTs,
             autoMonitor = settings.autoMonitor,
             autoStartFailedAt = settings.autoStartFailedAt,
-            onStart = { ensureNotifications(); vm.startChargingMonitor() },
-            onStop = vm::stopChargingMonitor,
+            onStart = { ensureNotifications(); vm.startMonitor() },
+            onStop = vm::stopMonitor,
             onAuto = vm::setAutoMonitor,
         )
 
@@ -102,7 +101,7 @@ fun ChargingScreen(vm: MainViewModel) {
         if (s == null) {
             Text(stringResource(R.string.ch_collecting), style = MaterialTheme.typography.bodySmall)
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TileRow {
                 StatTile(
                     stringResource(R.string.ch_level), "${s.startLevel}→${s.endLevel}%", Modifier.weight(1f),
                     duration(s.durationMs) + (plugLabel(d.session.plug)?.let { " · $it" } ?: ""),
@@ -115,7 +114,7 @@ fun ChargingScreen(vm: MainViewModel) {
                         ?: s.timeTo80Ms?.let { stringResource(R.string.ch_to80, duration(it)) },
                 )
             }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TileRow {
                 StatTile(
                     stringResource(R.string.ch_added),
                     "%.0f mAh".format(s.mahAdded),
@@ -128,7 +127,7 @@ fun ChargingScreen(vm: MainViewModel) {
                     stringResource(R.string.ch_power_sub, s.avgPowerW, s.peakCurrentMa),
                 )
             }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TileRow {
                 StatTile(
                     stringResource(R.string.temperature),
                     "%.1f °C".format(s.maxTempC),
@@ -166,20 +165,20 @@ fun ChargingScreen(vm: MainViewModel) {
         }
 
         SectionTitle(stringResource(R.string.ch_history))
-        Card(Modifier.fillMaxWidth()) {
+        AppCard(padding = 0.dp) {
             Column(Modifier.padding(vertical = 4.dp)) {
                 state.sessions.forEach { session ->
-                    SessionRow(session, selected = session.id == d.session.id, onClick = { vm.selectChargingSession(session.id) })
+                    SessionRow(session, selected = session.id == d.session.id, onClick = { vm.select(session.id) })
                 }
             }
         }
         if (!d.session.active) {
             Row(Modifier.padding(top = 8.dp)) {
-                TextButton(onClick = { vm.selectChargingSession(null) }) { Text(stringResource(R.string.ch_show_latest)) }
-                TextButton(onClick = { vm.deleteChargingSession(d.session.id) }) { Text(stringResource(R.string.ch_delete_session)) }
+                TextButton(onClick = { vm.select(null) }) { Text(stringResource(R.string.ch_show_latest)) }
+                TextButton(onClick = { vm.delete(d.session.id) }) { Text(stringResource(R.string.ch_delete_session)) }
             }
         }
-        ExportCsvButton("charging", vm::exportCharging, Modifier.padding(top = 8.dp))
+        ExportCsvButton("charging", vm::export, Modifier.padding(top = 8.dp))
     }
 }
 
@@ -196,9 +195,8 @@ private fun MonitorCard(
     onStop: () -> Unit,
     onAuto: (Boolean) -> Unit,
 ) {
-    val container = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container)) {
-        Column(Modifier.padding(12.dp)) {
+    AppCard(tone = if (active) MaterialTheme.status.ok else null) {
+        Column {
             val title = when {
                 active -> activeSince?.let { stringResource(R.string.ch_monitor_active_since, time(it)) }
                     ?: stringResource(R.string.ch_monitor_active)
@@ -222,10 +220,7 @@ private fun MonitorCard(
                     Button(onClick = onStart, enabled = charger?.connected == true) { Text(stringResource(R.string.ch_monitor_now)) }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.ch_auto_start), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(checked = autoMonitor, onCheckedChange = onAuto)
-            }
+            SwitchRow(stringResource(R.string.ch_auto_start), autoMonitor, Modifier.padding(top = 8.dp), onChange = onAuto)
             if (autoMonitor && autoStartFailedAt > 0 && !active) {
                 Text(
                     stringResource(R.string.ch_auto_blocked, dateTime(autoStartFailedAt)),
@@ -241,8 +236,8 @@ private fun MonitorCard(
 @Composable
 private fun BatteryInfoCard(c: ChargerInfo, avgCapacity: Int?, capacitySessions: Int) {
     SectionTitle(stringResource(R.string.ch_battery_charger))
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
+    AppCard {
+        Column {
             KeyValueRow(
                 stringResource(R.string.ch_power_source),
                 plugLabel(c.plugged) ?: stringResource(R.string.none),
@@ -252,7 +247,7 @@ private fun BatteryInfoCard(c: ChargerInfo, avgCapacity: Int?, capacitySessions:
                 KeyValueRow(stringResource(R.string.ch_charger_declared), "%.1f W".format(it), stringResource(R.string.ch_charger_declared_sub))
             }
             KeyValueRow(stringResource(R.string.ch_health), stringResource(c.health), c.technology)
-            c.stateOfHealthPct?.let { KeyValueRow("State of Health", "$it%") }
+            c.stateOfHealthPct?.let { KeyValueRow(stringResource(R.string.ch_soh), "$it%") }
             c.cycleCount?.let { KeyValueRow(stringResource(R.string.ch_cycles), "$it") }
             avgCapacity?.let {
                 KeyValueRow(stringResource(R.string.ch_est_capacity), "$it mAh", pluralStringResource(R.plurals.ch_est_capacity_sub, capacitySessions, capacitySessions))
@@ -263,8 +258,8 @@ private fun BatteryInfoCard(c: ChargerInfo, avgCapacity: Int?, capacitySessions:
 
 @Composable
 private fun NoteCard(n: ChargeNote) {
-    Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Column(Modifier.padding(12.dp)) {
+    AppCard(Modifier.padding(top = 8.dp)) {
+        Column {
             Text(n.title.asString(), style = MaterialTheme.typography.titleSmall, color = severityColor(n.severity))
             Text(n.detail.asString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

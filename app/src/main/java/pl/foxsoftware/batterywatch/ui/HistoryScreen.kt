@@ -4,11 +4,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,9 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import pl.foxsoftware.batterywatch.R
 import pl.foxsoftware.batterywatch.domain.DaySummary
 import pl.foxsoftware.batterywatch.domain.FindingsEngine
+import pl.foxsoftware.batterywatch.ui.theme.Spacing
 import java.text.DateFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -33,15 +33,15 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HistoryScreen(vm: MainViewModel) {
+fun HistoryScreen(vm: HistoryViewModel = viewModel()) {
     var hours by rememberSaveable { mutableIntStateOf(24) }
-    val history by vm.history.collectAsState()
-    LaunchedEffect(hours) { vm.loadHistory(hours) }
+    val history by vm.state.collectAsState()
+    LaunchedEffect(hours) { vm.load(hours) }
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
-                24 to "24 h",
+                24 to stringResource(R.string.hist_24h),
                 72 to stringResource(R.string.hist_3d),
                 168 to stringResource(R.string.hist_7d),
                 720 to stringResource(R.string.hist_30d),
@@ -49,8 +49,16 @@ fun HistoryScreen(vm: MainViewModel) {
                 FilterChip(selected = hours == h, onClick = { hours = h }, label = { Text(label) })
             }
         }
-        val h = history ?: return@Column
+        val h = history
+        if (h == null) {
+            LoadingSkeleton(Modifier.padding(top = Spacing.gap))
+            return@Column
+        }
         val samples = h.samples
+        if (samples.isEmpty()) {
+            EmptyState(stringResource(R.string.hist_empty_title), stringResource(R.string.hist_empty_note))
+            return@Column
+        }
         val stats = h.stats
         val first = samples.firstOrNull()?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it.timestamp)) }
         Text(
@@ -59,8 +67,8 @@ fun HistoryScreen(vm: MainViewModel) {
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(top = 8.dp),
         )
-        ExportCsvButton("history", vm::exportHistory, Modifier.padding(top = 8.dp), enabled = samples.isNotEmpty())
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ExportCsvButton("history", vm::export, Modifier.padding(top = 8.dp), enabled = samples.isNotEmpty())
+        TileRow(Modifier.padding(top = 12.dp)) {
             StatTile(
                 stringResource(R.string.screen_off),
                 stats.screenOffPctPerHour?.let { "%.1f%%/h".format(it) } ?: "–",
@@ -87,11 +95,7 @@ fun HistoryScreen(vm: MainViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    h.days.forEach { DayRow(it) }
-                }
-            }
+            AppCard { h.days.forEach { DayRow(it) } }
         }
         Text(
             stringResource(R.string.hist_empty_note),
