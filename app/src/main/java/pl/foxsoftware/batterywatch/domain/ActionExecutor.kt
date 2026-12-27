@@ -6,68 +6,48 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import pl.foxsoftware.batterywatch.R
-import pl.foxsoftware.batterywatch.data.ShizukuShell
+import pl.foxsoftware.batterywatch.data.CommandShell
+import pl.foxsoftware.batterywatch.data.diag.Diag
 
-/** Wpis w dzienniku zmian, z danymi do cofnięcia. */
-data class AppliedAction(
-    val id: Long,
-    val description: String,
-    val kind: String, // "global" | "system" | "shell"
-    val key: String,
-    val undoValue: String,
+/** Wynik do pokazania w Snackbarze. */
+data class ActionOutcome(
+    val message: Txt,
+    /** Wpisy dziennika, które cofnie przycisk „Cofnij”; pusto = nie ma czego cofać. */
+    val undoIds: List<Long> = emptyList(),
+    /** Coś się nie udało: Snackbar proponuje zgłoszenie błędu. */
+    val failed: Boolean = false,
 )
 
-class ActionExecutor(private val context: Context) {
+/**
+ * Wykonuje akcje z diagnozy i ekranu Zarządzanie oraz cofa zmiany. Zmiany aplikacji robi [AppController],
+ * tu są ustawienia systemowe i otwieranie ekranów Ustawień, gdy nie ma Shizuku.
+ */
+class ActionExecutor(
+    private val context: Context,
+    private val shell: CommandShell,
+    private val log: ChangeLog,
+    private val apps: AppController,
+    private val appName: (String) -> String,
+    /** Bieżący stan stałego skanowania Wi-Fi; null, gdy telefon go nie podaje. */
+    private val wifiScanAlways: () -> Boolean?,
+) {
 
-    private val prefs = context.getSharedPreferences("actions", Context.MODE_PRIVATE)
+    suspend fun execute(action: FixAction): ActionOutcome = when (action) {
+        is FixAction.SetGlobal -> setting(ChangeKind.GLOBAL, action.key, action.value.toString(), action.label)
 
-    private fun str(id: Int, vararg args: Any): String = context.getString(id, *args)
-    private fun error(output: String) = str(R.string.msg_error, output.take(200))
-
-    /** @return komunikat dla użytkownika. */
-    suspend fun execute(action: FixAction): String = execute(action, action.label.resolve(context))
-
-    private suspend fun execute(action: FixAction, label: String): String = when (action) {
-        is FixAction.SetGlobal -> {
-            val cr = context.contentResolver
-            val old = Settings.Global.getString(cr, action.key) ?: UNSET
-            try {
-                Settings.Global.putInt(cr, action.key, action.value)
-                log(label, "global", action.key, old)
-                str(R.string.msg_done, label)
-            } catch (_: SecurityException) {
-                str(R.string.msg_no_write_secure)
-            }
+        is FixAction.SetSystem -> if (Settings.System.canWrite(context)) {
+            setting(ChangeKind.SYSTEM, action.key, action.value.toString(), action.label)
+        } else {
+            open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")))
+            ActionOutcome(txt(R.string.msg_allow_modify_settings))
         }
 
-        is FixAction.SetSystem -> {
-            if (!Settings.System.canWrite(context)) {
-                open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")))
-                str(R.string.msg_allow_modify_settings)
-            } else {
-                val cr = context.contentResolver
-                val old = Settings.System.getString(cr, action.key) ?: UNSET
-                Settings.System.putInt(cr, action.key, action.value)
-                log(label, "system", action.key, old)
-                str(R.string.msg_done, label)
-            }
-        }
-
-        is FixAction.ShellCommand -> {
-            if (ShizukuShell.hasPermission()) {
-                val r = ShizukuShell.run(action.command)
-                if (r.ok) {
-                    action.undoCommand?.let { log(label, "shell", action.command, it) }
-                    str(R.string.msg_done, label)
-                } else {
-                    error(r.output)
-                }
-            } else {
-                action.fallback?.let { execute(it) } ?: str(R.string.msg_needs_shizuku)
-            }
+        is FixAction.ShellCommand -> when {
+            !shell.available() -> action.fallback?.let { execute(it) } ?: ActionOutcome(txt(R.string.msg_needs_shizuku))
+            else -> wifiScan(action)
         }
 
         is FixAction.OpenSettings -> {
@@ -75,87 +55,145 @@ class ActionExecutor(private val context: Context) {
             action.packageName?.let { intent.data = Uri.parse("package:$it") }
             action.component?.let { intent.component = ComponentName.unflattenFromString(it) }
             open(intent)
-            str(R.string.msg_opening, label)
+            ActionOutcome(txt(R.string.msg_opening, action.label))
         }
 
-        is FixAction.RestrictApp -> restrict(action.packageName)
+        is FixAction.RestrictApp -> restrict(listOf(action.packageName), RestrictionProfile.SAFE)
     }
 
-    private suspend fun restrict(pkg: String): String {
-        if (!ShizukuShell.hasPermission()) {
+    private suspend fun setting(kind: ChangeKind, key: String, value: String, label: Txt): ActionOutcome = withContext(Dispatchers.IO) {
+        val before = read(kind, key)
+        if (before == value) return@withContext ActionOutcome(txt(R.string.msg_already_set, label))
+        val previous = log.find(kind, key)
+        val entry = log.record(kind, key, "", before, value)
+        try {
+            write(kind, key, value)
+            // Producent może po cichu odrzucić zapis: wtedy nie mówimy, że się udało
+            if (read(kind, key) == before) throw IllegalStateException("$key unchanged")
+            ActionOutcome(txt(R.string.msg_done, label), listOf(entry.id))
+        } catch (e: Exception) {
+            log.rollback(entry, previous)
+            Diag.error("settings", e)
+            ActionOutcome(
+                if (e is SecurityException) txt(R.string.msg_no_write_secure) else txt(R.string.msg_error, e.message.orEmpty()),
+                failed = true,
+            )
+        }
+    }
+
+    /**
+     * Jedyne polecenie ustawień idące przez powłokę. Bierzemy z [FixAction.ShellCommand] tylko kierunek zmiany,
+     * więc dziennik trzyma stan, a nie polecenie.
+     */
+    private suspend fun wifiScan(action: FixAction.ShellCommand): ActionOutcome {
+        val after = when (action.command) {
+            WIFI_SCAN + "enabled" -> "enabled"
+            WIFI_SCAN + "disabled" -> "disabled"
+            else -> return ActionOutcome(txt(R.string.msg_unknown_action), failed = true)
+        }
+        val before = when (wifiScanAlways()) {
+            true -> "enabled"
+            false -> "disabled"
+            null -> if (after == "enabled") "disabled" else "enabled"
+        }
+        if (before == after) return ActionOutcome(txt(R.string.msg_already_set, action.label))
+        val previous = log.find(ChangeKind.WIFI_SCAN, "wifi_scan")
+        val entry = log.record(ChangeKind.WIFI_SCAN, "wifi_scan", "", before, after)
+        val r = shell.run(action.command)
+        if (r.ok) return ActionOutcome(txt(R.string.msg_done, action.label), listOf(entry.id))
+        if (!r.lost) log.rollback(entry, previous)
+        return ActionOutcome(txt(R.string.msg_error, r.output.take(200)), failed = true)
+    }
+
+    /** Ogranicza aplikacje jedną po drugiej. Bez Shizuku dla jednej aplikacji otwiera jej ekran baterii. */
+    suspend fun restrict(packages: List<String>, profile: RestrictionProfile): ActionOutcome {
+        if (!shell.available()) {
+            packages.singleOrNull()?.let(::openAppBattery) ?: return ActionOutcome(txt(R.string.msg_needs_shizuku))
+            return ActionOutcome(txt(R.string.msg_restrict_no_shizuku))
+        }
+        val results = packages.map { apps.restrict(it, profile) }
+        val undo = results.flatMap { r -> r.changes.map { it.id } }
+        val failures = results.flatMap { it.failures }
+        val done = results.filter { it.failures.isEmpty() }
+        val message = when {
+            failures.isEmpty() && undo.isEmpty() -> txt(R.string.msg_already_restricted)
+            failures.isEmpty() && results.size == 1 -> txt(R.string.msg_restricted, appName(packages[0]))
+            failures.isEmpty() -> txt(R.string.msg_restricted_many, results.size)
+            results.size == 1 && undo.isEmpty() -> failure(failures[0])
+            results.size == 1 -> txt(R.string.msg_restricted_partly, appName(packages[0]), failure(failures[0]))
+            else -> txt(R.string.msg_restricted_some, done.size, results.size, failure(failures[0]))
+        }
+        return ActionOutcome(message, undo, failed = failures.any { it.reason != StepFailure.PROTECTED })
+    }
+
+    /** Pojedyncza zmiana z karty aplikacji (kubełek, wyjątek Doze, operacja AppOps). */
+    fun outcome(pkg: String, result: StepResult): ActionOutcome = when (result) {
+        is StepResult.Changed -> ActionOutcome(txt(R.string.msg_changed_app, appName(pkg)), listOf(result.change.id))
+        StepResult.Unchanged -> ActionOutcome(txt(R.string.msg_already_app, appName(pkg)))
+        is StepResult.Failed -> ActionOutcome(failure(result), failed = result.reason != StepFailure.PROTECTED)
+    }
+
+    suspend fun forceStop(pkg: String): ActionOutcome {
+        if (!shell.available()) {
             openAppBattery(pkg)
-            return str(R.string.msg_restrict_no_shizuku)
+            return ActionOutcome(txt(R.string.msg_force_stop_no_shizuku))
         }
-        val oldBucket = ShizukuShell.run("am get-standby-bucket $pkg").output.trim().toIntOrNull() ?: 10
-        val oldOp = Regex("""RUN_ANY_IN_BACKGROUND: (\w+)""")
-            .find(ShizukuShell.run("cmd appops get $pkg RUN_ANY_IN_BACKGROUND").output)?.groupValues?.get(1) ?: "allow"
-        val r = ShizukuShell.run(
-            "cmd appops set $pkg RUN_ANY_IN_BACKGROUND ignore && am set-standby-bucket $pkg restricted",
-        )
-        if (!r.ok) return error(r.output)
-        log(
-            str(R.string.log_restricted, pkg), "shell", pkg,
-            "cmd appops set $pkg RUN_ANY_IN_BACKGROUND $oldOp && am set-standby-bucket $pkg $oldBucket",
-        )
-        return str(R.string.msg_restricted, pkg)
+        return when (val r = apps.forceStop(pkg)) {
+            is StepResult.Failed -> ActionOutcome(failure(r), failed = r.reason != StepFailure.PROTECTED)
+            else -> ActionOutcome(txt(R.string.msg_stopped, appName(pkg)))
+        }
     }
 
-    suspend fun forceStop(pkg: String): String {
-        if (!ShizukuShell.hasPermission()) {
-            openAppBattery(pkg)
-            return str(R.string.msg_force_stop_no_shizuku)
+    /** Cofa od najnowszej zmiany: wyjątek z Doze i kubełek zależą od siebie, więc wracamy w odwrotnej kolejności. */
+    suspend fun undo(ids: Collection<Long>): ActionOutcome {
+        val changes = ids.mapNotNull(log::byId).sortedWith(compareByDescending<Change> { it.timestamp }.thenByDescending { it.id })
+        if (changes.isEmpty()) return ActionOutcome(txt(R.string.msg_nothing_to_undo))
+        val errors = changes.mapNotNull { undo(it) }
+        return when {
+            errors.isEmpty() -> ActionOutcome(txt(R.string.msg_undone_count, changes.size))
+            else -> ActionOutcome(txt(R.string.msg_undone_partly, changes.size - errors.size, changes.size, errors[0]), failed = true)
         }
-        val r = ShizukuShell.run("am force-stop $pkg")
-        return if (r.ok) str(R.string.msg_stopped, pkg) else error(r.output)
     }
 
-    suspend fun undo(a: AppliedAction): String {
-        val cr = context.contentResolver
-        val msg = try {
-            when (a.kind) {
-                "global" -> { Settings.Global.putString(cr, a.key, a.undoValue.takeIf { it != UNSET }); str(R.string.msg_undone, a.description) }
-                "system" -> {
-                    if (!Settings.System.canWrite(context)) return str(R.string.msg_no_system_settings_perm)
-                    Settings.System.putString(cr, a.key, a.undoValue.takeIf { it != UNSET }); str(R.string.msg_undone, a.description)
-                }
-                "shell" -> {
-                    if (!ShizukuShell.hasPermission()) return str(R.string.msg_undo_needs_shizuku)
-                    val r = ShizukuShell.run(a.undoValue)
-                    if (r.ok) str(R.string.msg_undone, a.description) else return error(r.output)
-                }
-                else -> return str(R.string.msg_unknown_action)
+    /** @return opis błędu albo null, gdy się udało. */
+    private suspend fun undo(c: Change): Txt? = when (c.kind) {
+        ChangeKind.APP_OP, ChangeKind.BUCKET, ChangeKind.DOZE -> apps.undo(c)?.let(::failure)
+        ChangeKind.WIFI_SCAN -> {
+            val r = shell.run(WIFI_SCAN + if (c.before == "disabled") "disabled" else "enabled")
+            when {
+                r.ok -> { log.remove(c.id); null }
+                !shell.available() -> txt(R.string.fail_no_shizuku)
+                else -> txt(R.string.fail_command_output, r.output.take(200))
             }
-        } catch (e: SecurityException) {
-            return str(R.string.msg_no_permission, e.message.orEmpty())
-        } catch (e: IllegalArgumentException) {
-            // Walidator ustawienia odrzucił wartość (np. skasowanie klucza, który musi mieć wartość)
-            return str(R.string.msg_error, e.message.orEmpty())
         }
-        save(history().filterNot { it.id == a.id })
-        return msg
-    }
-
-    fun history(): List<AppliedAction> {
-        val arr = JSONArray(prefs.getString("log", "[]"))
-        return (0 until arr.length()).map {
-            val o = arr.getJSONObject(it)
-            AppliedAction(o.getLong("id"), o.getString("d"), o.getString("k"), o.getString("key"), o.getString("u"))
+        ChangeKind.GLOBAL, ChangeKind.SYSTEM -> withContext(Dispatchers.IO) {
+            try {
+                write(c.kind, c.key, c.before)
+                if (c.before != null && read(c.kind, c.key) != c.before) throw IllegalStateException("${c.key} unchanged")
+                log.remove(c.id)
+                null
+            } catch (e: Exception) {
+                // Brak uprawnienia albo walidator ustawienia odrzucił wartość
+                Diag.error("undo", e)
+                if (e is SecurityException) txt(R.string.msg_no_system_settings_perm) else txt(R.string.fail_command_output, e.message.orEmpty())
+            }
         }
     }
 
-    private fun log(description: String, kind: String, key: String, undoValue: String) {
-        // Przy powtórzeniu tej samej zmiany zachowujemy pierwotną wartość do cofnięcia
-        val existing = history()
-        if (existing.any { it.kind == kind && it.key == key }) return
-        save(existing + AppliedAction(System.currentTimeMillis(), description, kind, key, undoValue))
+    private fun failure(f: StepResult.Failed): Txt {
+        val detail = f.output.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(160)
+        return if (f.reason == StepFailure.COMMAND && detail != null) txt(R.string.fail_command_output, detail) else txt(f.reason.label)
     }
 
-    private fun save(list: List<AppliedAction>) {
-        val arr = JSONArray()
-        list.forEach {
-            arr.put(JSONObject().put("id", it.id).put("d", it.description).put("k", it.kind).put("key", it.key).put("u", it.undoValue))
-        }
-        prefs.edit().putString("log", arr.toString()).apply()
+    private fun read(kind: ChangeKind, key: String): String? {
+        val cr = context.contentResolver
+        return if (kind == ChangeKind.GLOBAL) Settings.Global.getString(cr, key) else Settings.System.getString(cr, key)
+    }
+
+    /** [value] null kasuje ustawienie: wraca wartość domyślna systemu. */
+    private fun write(kind: ChangeKind, key: String, value: String?) {
+        val cr = context.contentResolver
+        if (kind == ChangeKind.GLOBAL) Settings.Global.putString(cr, key, value) else Settings.System.putString(cr, key, value)
     }
 
     /**
@@ -163,31 +201,27 @@ class ActionExecutor(private val context: Context) {
      * Akcja nie ma stałej w publicznym SDK, ale Ustawienia ją eksportują (AdvancedPowerUsageDetailActivity);
      * gdy producent jej nie ma, zostają Informacje o aplikacji.
      */
-    private fun openAppBattery(pkg: String) {
+    fun openAppBattery(pkg: String) {
         val uri = Uri.parse("package:$pkg")
         try {
             context.startActivity(Intent(ACTION_APP_BATTERY_USAGE, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: ActivityNotFoundException) {
+        } catch (_: Exception) {
             open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
         }
     }
 
     private fun open(intent: Intent) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
-            context.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: SecurityException) {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
             // Aktywność producenta bywa nieeksportowana mimo sprawdzenia (np. po aktualizacji systemu)
+            if (e !is ActivityNotFoundException && e !is SecurityException) throw e
             context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
-    private companion object {
-        const val ACTION_APP_BATTERY_USAGE = "android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL"
-
-        /** Klucz nie był ustawiony przed zmianą: cofnięcie go kasuje (wraca wartość domyślna systemu), zamiast wpisywać 0. */
-        const val UNSET = "<unset>"
+    companion object {
+        const val WIFI_SCAN = "cmd wifi set-scan-always-available "
+        private const val ACTION_APP_BATTERY_USAGE = "android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL"
     }
 }
