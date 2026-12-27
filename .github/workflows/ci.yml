@@ -67,13 +67,18 @@ jobs:
       - name: Emulator
         env:
           IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+          # avdmanager i emulator domyślnie szukają w różnych katalogach
+          ANDROID_AVD_HOME: ${{ runner.temp }}/avd
         run: |
           BIN="$ANDROID_HOME/cmdline-tools/latest/bin"
+          mkdir -p "$ANDROID_AVD_HOME"
           yes | "$BIN/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$BIN/avdmanager" create avd -n test -k "$IMAGE" -d pixel_6
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          sleep 5
+          kill -0 $! || { cat emulator.log; exit 1; }
           timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
       - name: Test na emulatorze
