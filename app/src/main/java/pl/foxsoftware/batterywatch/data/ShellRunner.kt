@@ -6,7 +6,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import pl.foxsoftware.batterywatch.data.diag.Diag
 import rikka.shizuku.Shizuku
+import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.lang.reflect.InvocationTargetException
 
 /** [permission]: nazwa brakującego uprawnienia (np. DUMP); komunikat dla użytkownika buduje UI. */
@@ -142,7 +144,9 @@ object ShizukuShell : CommandShell {
      * Jak [run], ale stdout osobno i bez przycinania: do parsowania dużych wyjść (dumpsys batterystats).
      * Shizuku API 13 ukrywa newProcess; to jest najprostsza droga bez pisania UserService.
      */
-    suspend fun capture(command: String): ProcessOutput.Collected = runInterruptible(Dispatchers.IO) {
+    suspend fun capture(
+        command: String, timeoutMs: Long = ProcessOutput.DEFAULT_TIMEOUT_MS, input: File? = null, output: OutputStream? = null,
+    ): ProcessOutput.Collected = runInterruptible(Dispatchers.IO) {
         if (!hasPermission()) throw IOException("Shizuku is not running or has no permission")
         val m = Shizuku::class.java.getDeclaredMethod(
             "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java,
@@ -153,6 +157,6 @@ object ShizukuShell : CommandShell {
         } catch (e: InvocationTargetException) {
             throw IOException("Shizuku refused the command", e.targetException)
         }
-        ProcessOutput.collect(p)
+        ProcessOutput.collect(p, timeoutMs, input, output)
     }
 }

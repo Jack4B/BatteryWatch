@@ -16,6 +16,7 @@ import pl.foxsoftware.batterywatch.overlay.OverlayService
 import pl.foxsoftware.batterywatch.state.graph
 import pl.foxsoftware.batterywatch.ui.AppRoot
 import pl.foxsoftware.batterywatch.ui.MainTab
+import pl.foxsoftware.batterywatch.update.UpdateWorker
 
 class MainActivity : ComponentActivity() {
 
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         HistoryWorker.schedule(this)
+        UpdateWorker.schedule(this, graph.updater.state.value.enabled)
         ChargingMonitorService.createChannels(this)
         // Gdy telefon już się ładuje, wyzwalacz odpali od razu (aplikacja jest na pierwszym planie, więc start usługi jest dozwolony)
         ChargingTrigger.arm(this)

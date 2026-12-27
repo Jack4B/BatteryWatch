@@ -561,7 +561,7 @@
     <string name="setup_open">Set up</string>
     <string name="setup_card_title">Find out what drains the battery</string>
     <string name="setup_card_text">Diagnosis needs access to system statistics. You can grant it without a computer, with the free Shizuku app.</string>
-    <string name="setup_intro">You do this once. BatteryWatch never connects to the internet, and every change it makes can be undone.</string>
+    <string name="setup_intro">You do this once. Your measurements stay on the phone, and every change can be undone.</string>
     <string name="setup_without_title">Works right away</string>
     <string name="setup_without_text">Live battery readings, charging monitor, history and the floating overlay.</string>
     <string name="setup_with_title">Unlocked by setup</string>
@@ -607,4 +607,23 @@
     <string name="report_clip_label">BatteryWatch bug report</string>
     <string name="report_preview">Report preview</string>
     <string name="report_privacy">E-mail addresses, account names, Wi-Fi names, IP addresses and serial numbers are removed automatically. Your own description is included as you typed it, apart from those.</string>
+    <!-- Updates -->
+    <string name="updates_title">Updates</string>
+    <string name="updates_auto">Update in the background with Shizuku</string>
+    <string name="updates_auto_sub">Checks GitHub releases twice a day, downloads a new version over Wi-Fi and installs it. This is the only network connection, and Shizuku makes it, not the app.</string>
+    <string name="updates_checking">Checking…</string>
+    <string name="updates_installing">Downloading and installing %1$s. The app will close.</string>
+    <string name="updates_available">New version available: %1$s (you have %2$s)</string>
+    <string name="updates_current">Installed version: %1$s</string>
+    <string name="updates_checked_at">Last checked: %1$s</string>
+    <string name="updates_need_shizuku">Without Shizuku running, download a new version from the releases page yourself.</string>
+    <string name="updates_install">Install %1$s</string>
+    <string name="updates_check">Check now</string>
+    <string name="updates_page">Releases page</string>
+    <string name="update_fail_network">Couldn\'t connect to GitHub. Try again later.</string>
+    <string name="update_fail_file">The downloaded file didn\'t pass the check, so it wasn\'t installed.</string>
+    <string name="update_fail_install">The phone rejected the update: %1$s</string>
+    <string name="channel_updates">Updates</string>
+    <string name="notif_updated_title">Updated to version %1$s</string>
+    <string name="notif_updated_text">Previous version: %1$s</string>
 </resources>

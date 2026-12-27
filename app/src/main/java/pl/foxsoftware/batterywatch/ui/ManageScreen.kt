@@ -1,8 +1,12 @@
 package pl.foxsoftware.batterywatch.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -10,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -24,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +44,8 @@ import pl.foxsoftware.batterywatch.domain.FindingsEngine.fmt
 import pl.foxsoftware.batterywatch.domain.FixAction
 import pl.foxsoftware.batterywatch.domain.txt
 import pl.foxsoftware.batterywatch.ui.theme.Spacing
+import pl.foxsoftware.batterywatch.update.ReleaseParser
+import pl.foxsoftware.batterywatch.update.UpdatePhase
 import java.text.DateFormat
 import java.util.Date
 
@@ -99,6 +108,9 @@ fun ManageScreen(vm: AppsViewModel, onSetup: () -> Unit) {
             }
         }
 
+        SectionTitle(stringResource(R.string.updates_title))
+        UpdatesCard(vm, state.status.shizuku.granted)
+
         SectionTitle(stringResource(R.string.appearance_title))
         AppCard { SwitchRow(stringResource(R.string.appearance_dynamic), dynamicColor, sub = stringResource(R.string.appearance_dynamic_sub), onChange = vm::setDynamicColor) }
     }
@@ -108,7 +120,43 @@ fun ManageScreen(vm: AppsViewModel, onSetup: () -> Unit) {
     )
 }
 
-private fun dateTime(c: Change) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(c.timestamp))
+private fun dateTime(c: Change) = dateTime(c.timestamp)
+private fun dateTime(ms: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ms))
+
+@Composable
+private fun UpdatesCard(vm: AppsViewModel, shizuku: Boolean) {
+    val ctx = LocalContext.current
+    val u by vm.updates.collectAsState()
+    val idle = u.phase == UpdatePhase.IDLE
+    AppCard {
+        SwitchRow(stringResource(R.string.updates_auto), u.enabled, sub = stringResource(R.string.updates_auto_sub), onChange = vm::setUpdates)
+        val newer = u.available?.version?.toString()
+        Text(
+            when {
+                u.phase == UpdatePhase.CHECKING -> stringResource(R.string.updates_checking)
+                u.phase == UpdatePhase.INSTALLING -> stringResource(R.string.updates_installing, newer.orEmpty())
+                newer != null -> stringResource(R.string.updates_available, newer, u.current)
+                else -> stringResource(R.string.updates_current, u.current)
+            },
+            Modifier.padding(top = Spacing.small), style = MaterialTheme.typography.bodyMedium,
+        )
+        if (!idle) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = Spacing.small))
+        u.error?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+        if (u.checkedAt > 0) Hint(stringResource(R.string.updates_checked_at, dateTime(u.checkedAt)))
+        if (!shizuku) Hint(stringResource(R.string.updates_need_shizuku))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
+            if (shizuku && newer != null) Button(onClick = vm::installUpdate, enabled = idle) { Text(stringResource(R.string.updates_install, newer)) }
+            if (shizuku) OutlinedButton(onClick = vm::checkUpdates, enabled = idle) { Text(stringResource(R.string.updates_check)) }
+            TextButton(onClick = {
+                try {
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ReleaseParser.PAGE_URL)))
+                } catch (_: ActivityNotFoundException) {
+                    // Telefon bez przeglądarki: nie ma czym otworzyć strony
+                }
+            }) { Text(stringResource(R.string.updates_page)) }
+        }
+    }
+}
 
 @Composable
 private fun ChangeLine(c: Change, modifier: Modifier = Modifier) {

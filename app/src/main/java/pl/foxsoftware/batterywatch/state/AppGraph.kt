@@ -23,6 +23,7 @@ import pl.foxsoftware.batterywatch.data.diag.Diag
 import pl.foxsoftware.batterywatch.domain.ActionExecutor
 import pl.foxsoftware.batterywatch.domain.AppController
 import pl.foxsoftware.batterywatch.domain.ChangeLog
+import pl.foxsoftware.batterywatch.update.Updater
 
 /**
  * Obiekty wspólne dla całego procesu: ekrany, usługi i zadania w tle używają tych samych baz, dziennika i stanu.
@@ -60,6 +61,7 @@ class AppGraph(app: Application) {
     val analysis by lazy {
         AnalysisRepository(reader, names, roles, SignalsCollector(), trusted, PlanPrefs(app), status, scope)
     }
+    val updater by lazy { Updater(app, status) }
     val actions by lazy { Actions(scope, executor, status, analysis, messages) }
 }
 

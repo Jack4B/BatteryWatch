@@ -8,7 +8,7 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** Obietnice z README: żadnego internetu i żadnych plików dostępnych bez zgody użytkownika. */
+/** Obietnice z README: aplikacja bez dostępu do internetu i żadnych plików dostępnych bez zgody użytkownika. */
 class ManifestTest {
 
     private val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/AndroidManifest.xml"))
@@ -19,7 +19,16 @@ class ManifestTest {
     fun noNetworkPermission() {
         val permissions = elements("uses-permission").map { it.getAttribute("android:name") }
         assertTrue(permissions.isNotEmpty())
-        for (p in listOf("INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_WIFI_STATE")) assertFalse(p, "android.permission.$p" in permissions)
+        // ACCESS_NETWORK_STATE jest potrzebne aktualizacji: mówi tylko, czy łącze ma limit danych, i nie pozwala się łączyć
+        for (p in listOf("INTERNET", "ACCESS_WIFI_STATE")) assertFalse(p, "android.permission.$p" in permissions)
+    }
+
+    /** Sieć jest tylko w procesie aktualizacji, który uruchamia Shizuku; reszta kodu nie ma się czym łączyć. */
+    @Test
+    fun networkCodeLivesOnlyInUpdateFetcher() {
+        val network = Regex("""java\.net\.|javax\.net\.|okhttp3|\bio\.ktor|\bSocket\(|DownloadManager|WebView""")
+        val files = File("src/main/java").walk().filter { it.extension == "kt" && network.containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertEquals(listOf("UpdateFetcher.kt"), files)
     }
 
     @Test

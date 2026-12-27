@@ -565,7 +565,7 @@
     <string name="setup_open">Skonfiguruj</string>
     <string name="setup_card_title">Sprawdź, co zużywa baterię</string>
     <string name="setup_card_text">Diagnoza potrzebuje dostępu do statystyk systemu. Nadasz go bez komputera, z darmową aplikacją Shizuku.</string>
-    <string name="setup_intro">Robisz to raz. Strażnik Baterii nie łączy się z internetem, a każdą jego zmianę można cofnąć.</string>
+    <string name="setup_intro">Robisz to raz. Pomiary zostają na telefonie, a każdą zmianę można cofnąć.</string>
     <string name="setup_without_title">Działa od razu</string>
     <string name="setup_without_text">Bieżące odczyty baterii, monitor ładowania, historia i pływająca nakładka.</string>
     <string name="setup_with_title">Odblokuje konfiguracja</string>
@@ -611,4 +611,23 @@
     <string name="report_clip_label">Raport błędu Strażnika Baterii</string>
     <string name="report_preview">Podgląd raportu</string>
     <string name="report_privacy">Adresy e-mail, nazwy kont, nazwy sieci Wi-Fi, adresy IP i numery seryjne są usuwane automatycznie. Poza tym Twój opis trafia do raportu tak, jak go wpiszesz.</string>
+    <!-- Aktualizacje -->
+    <string name="updates_title">Aktualizacje</string>
+    <string name="updates_auto">Aktualizuj w tle przez Shizuku</string>
+    <string name="updates_auto_sub">Dwa razy na dobę sprawdza wydania na GitHubie, pobiera nową wersję przez Wi-Fi i ją instaluje. To jedyne połączenie z siecią; wykonuje je Shizuku, a nie aplikacja.</string>
+    <string name="updates_checking">Sprawdzam…</string>
+    <string name="updates_installing">Pobieram i instaluję %1$s. Aplikacja się zamknie.</string>
+    <string name="updates_available">Jest nowa wersja: %1$s (masz %2$s)</string>
+    <string name="updates_current">Zainstalowana wersja: %1$s</string>
+    <string name="updates_checked_at">Ostatnie sprawdzenie: %1$s</string>
+    <string name="updates_need_shizuku">Bez działającego Shizuku nową wersję pobierzesz ręcznie ze strony wydań.</string>
+    <string name="updates_install">Zainstaluj %1$s</string>
+    <string name="updates_check">Sprawdź teraz</string>
+    <string name="updates_page">Strona wydań</string>
+    <string name="update_fail_network">Nie udało się połączyć z GitHubem. Spróbuj ponownie później.</string>
+    <string name="update_fail_file">Pobrany plik nie przeszedł sprawdzenia, więc go nie zainstalowano.</string>
+    <string name="update_fail_install">Telefon odrzucił aktualizację: %1$s</string>
+    <string name="channel_updates">Aktualizacje</string>
+    <string name="notif_updated_title">Zaktualizowano do wersji %1$s</string>
+    <string name="notif_updated_text">Poprzednia wersja: %1$s</string>
 </resources>
