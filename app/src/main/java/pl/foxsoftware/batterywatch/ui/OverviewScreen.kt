@@ -205,7 +205,7 @@ fun SuspectRow(s: Suspect, onClick: () -> Unit, modifier: Modifier = Modifier) {
                 s.protection?.let {
                     Text(
                         stringResource(R.string.suspect_protected, stringResource(it.label)), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 s.reasons.firstOrNull()?.let {

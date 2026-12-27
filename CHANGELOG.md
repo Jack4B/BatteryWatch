@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- Shorter README with new screenshots and a comparison with the original app. Technical details moved to `docs/DETAILS.md`.
+
+### Fixed
+- "Left alone" was shown twice for protected apps on the Suspects page, and its Polish text was cut off.
+
 ## [1.5.1] - 2026-12-27
 
 ### Changed

@@ -180,12 +180,10 @@ private fun LazyListScope.suspects(
     items(state.suspects, key = { "suspect_" + it.uid }) { s ->
         AppCard(Modifier.padding(bottom = Spacing.small).animateItem(), padding = Spacing.tiny) {
             SuspectRow(s, onClick = { onApp(s.uid) })
-            val note = when {
-                s.protection != null -> stringResource(R.string.suspect_protected, stringResource(s.protection.label))
-                s.packageName in restricted -> stringResource(R.string.restricted_in_background)
-                else -> null
+            // Powód ochrony pokazuje już SuspectRow
+            if (s.protection == null && s.packageName in restricted) {
+                Hint(stringResource(R.string.restricted_in_background), Modifier.padding(start = Spacing.small, end = Spacing.small, bottom = Spacing.small))
             }
-            note?.let { Hint(it, Modifier.padding(start = Spacing.small, end = Spacing.small, bottom = Spacing.small)) }
         }
     }
     val missing = state.signals.missing
