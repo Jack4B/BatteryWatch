@@ -38,8 +38,8 @@ def wait(what, probe, seconds=60):
             return value
         time.sleep(2)
     shot("failure")
-    log = adb("logcat", "-d", "-b", "main,system,crash").splitlines()
-    print("\n".join([l[:300] for l in log if (PKG in l and "NodeInfoDumper" not in l) or " E AndroidRuntime" in l][-80:]))
+    print(adb("logcat", "-d", "-b", "crash")[-4000:])
+    print(sh(f"logcat -d --pid=$(pidof {PKG}) | cut -c1-300 | tail -60"))
     print("on screen:", re.findall(r'(?: text| content-desc)="([^"]+)"', ui()))
     raise SystemExit(f"FAIL {what}")
 
@@ -152,7 +152,10 @@ print("OK   shell command formats")
 adb("install", "-r", "-g", apk, check=True)
 sh(f"for p in DUMP BATTERY_STATS WRITE_SECURE_SETTINGS PACKAGE_USAGE_STATS; do pm grant {PKG} android.permission.$p; done")
 sh(f"appops set {PKG} GET_USAGE_STATS allow; appops set {PKG} WRITE_SETTINGS allow")
-sh("dumpsys battery unplug; dumpsys battery set level 40")
+# Poziom ustawiony w samym emulatorze, bo „dumpsys battery” nie zmienia odczytu z BatteryManager
+for value in ("ac off", "status discharging", "capacity 40"):
+    adb("emu", "power", *value.split(), check=True)
+wait("battery at 40%", lambda: re.search(r"level: 40\b", sh("dumpsys battery")))
 seed()
 adb("logcat", "-c")
 
