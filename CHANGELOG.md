@@ -5,8 +5,114 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-29
+
+### Added
+- The repair plan shows when Bluetooth scans most of the time, and which apps do it. Scanning time by app is also in Diagnosis, Data and in the report for AI.
+- Diagnosis and the report for AI show how long Wi-Fi was turned off, which explains high mobile data use.
+
+### Fixed
+- The repair plan offered to restrict apps you had left alone, and gave advice about protected apps. It now only describes them. The report for AI marks them everywhere, not only in the app table.
+- Wakeups by Bluetooth and the modem were not recognized on phones with a MediaTek chip.
+- "Wi-Fi disconnected" showed zero when the phone didn't report it. It now shows "no data".
+
+## [1.8.0] - 2026-12-27
+
+### Added
+- Notifications: fast drain with the screen off (with the apps that used the most), a hot phone, a battery that may not last until morning, a setting changed outside the app, and a silent night summary. They are checked with the history sample every 15 minutes, so nothing extra wakes the phone. Limits and switches are in Settings.
+- Charging: a silent summary after unplugging, and battery level and time to full in the monitor's notification.
+- History shows the drain of the last 14 nights (23:00 to 6:00), the simplest way to see whether changes help. The report for AI includes the last seven nights.
+- Overview shows the last 24 hours and how long the battery should last at that rate.
+- Settings screen (the slider icon at the top) with notifications, a light or dark theme, updates and problem reports.
+- More power settings in Manage: mobile data always active, always-on display, lift to wake, Adaptive Battery, and the level at which Battery Saver turns on. Only those the phone lets the app read are shown, each with Undo.
+- Through Shizuku: block an app's mobile data in the background (app card, Advanced), with Undo, and start a new measurement without a full charge (Diagnosis, Repair plan).
+- "Set again" next to a setting that something else changed back.
+
+### Changed
+- New charts: labelled axes, a value readout by touching or dragging, and strips that show when the screen was on or the phone was charging. Days and nights are bar charts. Charging has one chart with a choice of level, power, current, temperature and voltage.
+- The bug icon at the top was replaced by Settings, where problem reports now are. Updates and appearance moved there from Manage.
+
+### Fixed
+- Notifications about detected charging and finished updates never appeared on Android 12.
+- Tapping a notification while the app was open restarted its screen instead of switching the tab.
+
+## [1.7.1] - 2026-12-27
+
+### Added
+- Manage and the report for AI warn when a phone setting changed by the app was later changed by something else.
+
+### Fixed
+- The report for AI could show phone settings from before the latest change.
+- Diagnosis and the report for AI said "since the last full charge" even when the statistics had been reset in the middle of a cycle. They now say so and give the battery level.
+- A cycle too short to measure no longer erases the earlier result used for the before and after comparison.
+- Hardware service names with a version, e.g. `composer@2.4-service`, were hidden as e-mail addresses.
+
+## [1.7.0] - 2026-12-27
+
+### Added
+- Preset from AI (Diagnosis → Repair plan → Load preset): paste the AI's answer or load a file, check the list, select what to change and apply it. A preset can only pick a safe or strong restriction per app and four phone settings. Protected apps and apps left alone can't be selected, and items that may break something are not selected by default.
+- Backup before every preset, in the app (the last five) and as a file in Downloads. It can be restored with one button, also from the file after reinstalling the app. Every change still has its own Undo.
+
+### Changed
+- The report for AI lists package names and asks the assistant to end its answer with a preset.
+
+## [1.6.0] - 2026-12-27
+
+### Added
+- Report for AI (Diagnosis → Repair plan): battery data with ready instructions to copy or share with any AI assistant. The app sends nothing by itself, protected apps are marked, and e-mail addresses, accounts and names of apps from other profiles are left out.
+
+### Changed
+- Shorter README with new screenshots and a comparison with the original app. Technical details moved to `docs/DETAILS.md`.
+
+### Fixed
+- "Left alone" was shown twice for protected apps on the Suspects page, and its Polish text was cut off.
+
+## [1.5.1] - 2026-12-27
+
+### Changed
+- The label on the battery card says what is wrong: "Fast drain" instead of "Critical", with a line explaining that it rates battery use with the screen off, not the condition of the battery.
+- Protected apps and system parts on the suspects list are marked "Left alone" with the reason, without opening the app card.
+- The bug report includes the raw voltage, current and charge counter readings.
+
+### Fixed
+- Power shown as 0.00 W on phones that report the voltage in whole volts instead of millivolts. When the voltage is unknown, the app shows "–". Applies to Overview, the overlay, charging sessions and CSV.
+
+## [1.5.0] - 2026-12-27
+
+First release of this fork. It is signed with a different key than the original app, so uninstall the original first (this deletes its history).
+
 ### Added
 - Export to CSV (#29). "Export CSV" buttons on History (battery samples from the selected range), Charging (every saved session with its samples: level, current, voltage, power, temperature, screen, charge counter) and Diagnosis (per-app battery use since the last full charge: mAh screen on/off, time in foreground/background, alarms, CPU, network). The file is saved through the system file picker, so the app needs no storage permission. Comma-separated, dot decimals, UTF-8, local time plus a Unix timestamp in ms.
+- Suspects: apps get a score from 0 to 100 and a risk level (high, medium, low) for how much they keep the phone from saving battery, with the reasons in plain words. Sources: `batterystats`, `power`, `deviceidle`, `alarm`, `jobscheduler`, `activity services`, `activity processes`, standby buckets and `cpuinfo`. A missing source lowers the score and is shown as "no data". The three biggest suspects are on the Overview tab.
+- App card: what each part of the score is based on, two restriction profiles, standby bucket, Doze exception, background and wakelock permissions, force stop, system settings and "Leave alone".
+- Restricting several apps at once, with "Safe background restriction" or "Strong restriction + force stop".
+- Manage tab: change history grouped by app, undo for one app or for everything, and the list of apps left alone. The message after a change has an Undo button.
+- Setup screen that leads through Shizuku and the permissions and says what works without them. It opens by itself once, on the first start without permissions.
+- Background updates from GitHub Releases through Shizuku: checked twice a day, downloaded over an unmetered network, verified (SHA-256, package, version; Android checks the signature) and installed without a prompt. Can be turned off under Manage. The app still has no `INTERNET` permission.
+- Bug report without internet: a log of up to 200 KB on the phone, personal data removed before writing, a preview, then copy, share as `.md` / `.zip` or save to Downloads. After a crash the app offers a report on the next start.
+- Wallpaper colors can be turned off. Own light and dark colors are used then.
+- CI runs lint and checks that the built APK has no `INTERNET` permission.
+
+### Changed
+- Tabs: Overview, Diagnosis, Manage, Charging, History (before: Live, Charging, Diagnosis, History, Actions). Diagnosis has three pages: Suspects, Repair plan, Data.
+- "Restrict in background" now sets the standby bucket to *rare* instead of *restricted*. The stricter limit is in the strong profile.
+- Protected apps also include the app with the next alarm, Shizuku, battery and security managers of phone makers, and known watch, band and Android Auto apps, even when the system doesn't list them.
+- One ViewModel per area instead of one for the whole app. The repair plan is computed outside the UI.
+
+### Fixed
+- Android 12 to 15: per-app battery use was empty because the system prints it in a different format there.
+- Undo of an app that was exempt from battery optimization always failed, because bucket 5 can't be set by a command.
+- When the state of an app couldn't be read, the app still changed it and later "restored" a guessed value. Now it changes nothing.
+- Restricting ran two commands as one. If the second failed, the first change stayed without an undo entry.
+- The app closed when Shizuku stopped during force stop or undo.
+- The app closed when the system refused to start the charging monitor or the overlay from the background.
+- Two changes in the same millisecond got the same number in the change log, and undoing one removed both.
+- Commands without a time limit could block the analysis forever.
+- Battery capacity was assumed to be 5500 mAh when unknown. Now it is read from the charge counter or shown as unknown.
+- Unusual number formats in system data could close the app.
+- The message about a standby bucket that can't be changed now says why (battery optimization exception, or buckets turned off on the whole phone).
+- An unreadable list of restricted apps was treated as "none restricted".
+- Shizuku started or stopped while the app was open is noticed right away.
 
 ## [1.4.2] - 2026-12-15
 

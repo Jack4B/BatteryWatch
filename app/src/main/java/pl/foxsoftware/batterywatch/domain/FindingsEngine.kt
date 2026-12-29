@@ -15,6 +15,8 @@ sealed interface FixAction {
     val label: Txt
 
     data class SetGlobal(val key: String, val value: Int, override val label: Txt) : FixAction
+    /** Settings.Secure, przez uprawnienie WRITE_SECURE_SETTINGS. */
+    data class SetSecure(val key: String, val value: Int, override val label: Txt) : FixAction
     data class SetSystem(val key: String, val value: Int, override val label: Txt) : FixAction
     /** Wymaga Shizuku; bez niego [fallback]. */
     data class ShellCommand(val command: String, val undoCommand: String?, override val label: Txt, val fallback: FixAction?) : FixAction
@@ -55,12 +57,18 @@ data class DeviceSnapshot(
     val chargeCounterUah: Long? = null,
     /** Liczba gotowych kart SIM (fizycznych i eSIM); null = nieznana. */
     val activeSims: Int? = null,
+    /** Tylko te, które na tym telefonie da się odczytać. */
+    val power: Map<PowerSetting, Boolean> = emptyMap(),
+    /** Próg automatycznego Oszczędzania baterii w %; 0 = wyłączone. */
+    val saverLevel: Int? = null,
 )
 
 object FindingsEngine {
 
     /** Słaby sygnał przez tyle % czasu na baterii daje ustalenie (dwa razy tyle: wysoka waga). */
     const val WEAK_SIGNAL_PCT = 20.0
+    /** Od tylu procent czasu na baterii skanowanie Bluetooth uznajemy za ciągłe. */
+    private const val BT_SCAN_PCT = 50.0
     /** Szukanie sieci przez tyle % czasu na baterii daje ustalenie (trzy razy tyle: wysoka waga). */
     const val SCANNING_PCT = 5.0
 
@@ -82,6 +90,7 @@ object FindingsEngine {
     /**
      * @param packageOf UID -> nazwa pakietu (null, gdy nieznana).
      * @param restrictablePackage UID -> pakiet, który wolno ograniczać (null dla aplikacji systemowych).
+     * @param leaveAlone aplikacje chronione i zostawione w spokoju przez użytkownika: opisujemy je, ale bez planu i przycisków.
      */
     fun evaluate(
         r: BatteryStatsReport,
@@ -89,6 +98,7 @@ object FindingsEngine {
         appName: (Int) -> String = { "UID $it" },
         packageOf: (Int) -> String? = { null },
         restrictablePackage: (Int) -> String? = { null },
+        leaveAlone: (Int) -> Boolean = { false },
     ): List<Finding> {
         val out = mutableListOf<Finding>()
         val offH = r.screenOffTimeMs / 3_600_000.0
@@ -200,7 +210,10 @@ object FindingsEngine {
         if (onBattH > 1 && r.connectivityChanges / onBattH > 30) out += Finding(
             "connectivity", if (r.connectivityChanges / onBattH > 100) Severity.HIGH else Severity.MEDIUM,
             txt(R.string.finding_connectivity_title, r.connectivityChanges),
-            txt(R.string.finding_connectivity_detail, fmt(r.wifiDisconnectedMs), r.cellPoorSignalPct),
+            joinTxt(
+                r.wifiDisconnectedMs?.let { txt(R.string.finding_connectivity_wifi, fmt(it + (r.wifiOffMs ?: 0))) },
+                txt(R.string.finding_connectivity_detail, r.cellPoorSignalPct),
+            ),
             listOf(FixAction.OpenSettings(ACTION_WIFI_SETTINGS, txt(R.string.action_wifi_settings))),
         )
         // 4b. Słaby zasięg: modem nadaje mocniej i dłużej, a bez zasięgu telefon szuka sieci
@@ -255,20 +268,46 @@ object FindingsEngine {
             ),
         )
 
+        // 6b. Aplikacja, która cały czas szuka urządzeń Bluetooth
+        val scanPct = if (r.timeOnBatteryMs > 0) r.bluetoothScanMs * 100.0 / r.timeOnBatteryMs else 0.0
+        if (onBattH > 1 && scanPct >= BT_SCAN_PCT) {
+            val scanners = r.bluetoothScans.filter { it.durationMs >= 10 * 60_000 }
+                .mapNotNull { e -> e.owner?.let { pl.foxsoftware.batterywatch.data.BatteryStatsParser.parseUid(it) } }
+            val apps = scanners.filterNot(::isSystemUid)
+            out += Finding(
+                "bt_scan", Severity.MEDIUM,
+                txt(R.string.finding_bt_scan_title, fmt(r.bluetoothScanMs), scanPct),
+                joinTxt(
+                    if (scanners.isEmpty()) null else txt(
+                        R.string.finding_bt_scan_apps, scanners.take(3).joinToString(", ") { appName(it) },
+                    ),
+                    txt(R.string.finding_bt_scan_detail),
+                ),
+                apps.filterNot(leaveAlone).take(2).mapNotNull { uid ->
+                    restrictablePackage(uid)?.let { FixAction.RestrictApp(it, txt(R.string.action_restrict_app, appName(uid))) }
+                } + FixAction.OpenSettings(ACTION_BLUETOOTH_SETTINGS, txt(R.string.action_bluetooth_settings)),
+            )
+        }
+
         // 7. Aplikacje
         for (app in r.apps) {
             if (isSystemUid(app.uid)) continue
+            val alone = leaveAlone(app.uid)
+            val aloneNote = if (alone) txt(R.string.finding_left_alone) else null
             val name = appName(app.uid)
-            val restrict = listOfNotNull(restrictablePackage(app.uid)?.let { FixAction.RestrictApp(it) })
+            val restrict = listOfNotNull(restrictablePackage(app.uid)?.takeIf { !alone }?.let { FixAction.RestrictApp(it) })
             // Latarka ma osobne ustalenie, więc nie liczymy jej jako "pracy w tle".
             val offMah = app.onBatteryScreenOffMah - (app.screenOffComponents["flashlight"]?.mah ?: 0.0)
             if (offMah > 10) {
                 out += Finding(
                     "bg_${app.uid}", if (offMah > 40) Severity.HIGH else Severity.MEDIUM,
                     txt(R.string.finding_bg_title, name, offMah.roundToInt()),
-                    txt(
-                        R.string.finding_bg_detail,
-                        fmt(app.backgroundMs), fmt(app.fgServiceMs), fmt(app.cpuUserMs + app.cpuSystemMs), app.wakeupAlarms,
+                    joinTxt(
+                        txt(
+                            R.string.finding_bg_detail,
+                            fmt(app.backgroundMs), fmt(app.fgServiceMs), fmt(app.cpuUserMs + app.cpuSystemMs), app.wakeupAlarms,
+                        ),
+                        aloneNote,
                     ),
                     restrict,
                     gainPctPerHour = gain(offMah), appUid = app.uid,
@@ -277,7 +316,7 @@ object FindingsEngine {
                 out += Finding(
                     "alarms_${app.uid}", Severity.LOW,
                     txt(R.string.finding_alarms_title, name, app.wakeupAlarms),
-                    txt(R.string.finding_alarms_detail),
+                    joinTxt(txt(R.string.finding_alarms_detail), aloneNote),
                     restrict,
                     appUid = app.uid,
                 )
@@ -288,9 +327,9 @@ object FindingsEngine {
                 if (g.mah >= 5 || ms >= 10 * 60_000) out += Finding(
                     "gps_${app.uid}", if (g.mah >= 20 || ms >= 30 * 60_000) Severity.MEDIUM else Severity.LOW,
                     txt(R.string.finding_gps_title, name, fmt(ms)),
-                    txt(R.string.finding_gps_detail, g.mah.roundToInt()),
+                    joinTxt(txt(R.string.finding_gps_detail, g.mah.roundToInt()), aloneNote ?: txt(R.string.finding_gps_plan)),
                     listOfNotNull(
-                        packageOf(app.uid)?.let { FixAction.OpenSettings(ACTION_APP_DETAILS, txt(R.string.action_app_permissions, name), it) },
+                        packageOf(app.uid)?.takeIf { !alone }?.let { FixAction.OpenSettings(ACTION_APP_DETAILS, txt(R.string.action_app_permissions, name), it) },
                     ),
                     gainPctPerHour = gain(g.mah), appUid = app.uid,
                 )
@@ -300,9 +339,12 @@ object FindingsEngine {
                 out += Finding(
                     "mobile_data_${app.uid}", if (m.mah >= 20) Severity.MEDIUM else Severity.LOW,
                     txt(R.string.finding_mobile_data_title, name, m.mah.roundToInt()),
-                    txt(R.string.finding_mobile_data_detail, app.mobileRxBytes / (1024.0 * 1024)),
+                    joinTxt(
+                        txt(R.string.finding_mobile_data_detail, app.mobileRxBytes / (1024.0 * 1024)),
+                        aloneNote ?: txt(R.string.finding_mobile_data_plan),
+                    ),
                     listOfNotNull(
-                        packageOf(app.uid)?.let { FixAction.OpenSettings(ACTION_APP_BACKGROUND_DATA, txt(R.string.action_app_background_data, name), it) },
+                        packageOf(app.uid)?.takeIf { !alone }?.let { FixAction.OpenSettings(ACTION_APP_BACKGROUND_DATA, txt(R.string.action_app_background_data, name), it) },
                     ) + restrict,
                     gainPctPerHour = gain(m.mah), appUid = app.uid,
                 )
@@ -319,9 +361,12 @@ object FindingsEngine {
                 "wl_${w.owner}_${w.name}", Severity.LOW,
                 txt(R.string.finding_wakelock_title, fmt(w.durationMs), uid?.let(appName) ?: w.owner),
                 // Audio-wakelocki (AudioMix, AudioOffload, AudioIn…) to zwykle odtwarzanie – tylko wtedy to mówimy.
-                txt(
-                    if (w.name.startsWith("Audio")) R.string.finding_wakelock_detail_audio else R.string.finding_wakelock_detail,
-                    w.name, w.count,
+                joinTxt(
+                    txt(
+                        if (w.name.startsWith("Audio")) R.string.finding_wakelock_detail_audio else R.string.finding_wakelock_detail,
+                        w.name, w.count,
+                    ),
+                    if (uid != null && leaveAlone(uid)) txt(R.string.finding_left_alone) else null,
                 ),
             )
         }
@@ -331,7 +376,7 @@ object FindingsEngine {
             val perHour = s.wakeups / onBattH
             if (perHour < 20 && s.longestMs < 20 * 60_000) continue
             val alarmApps = if (s.source == WakeSource.ALARMS) {
-                r.apps.filter { !isSystemUid(it.uid) && it.wakeupAlarms >= 20 }.sortedByDescending { it.wakeupAlarms }.take(2)
+                r.apps.filter { !isSystemUid(it.uid) && !leaveAlone(it.uid) && it.wakeupAlarms >= 20 }.sortedByDescending { it.wakeupAlarms }.take(2)
             } else emptyList()
             out += Finding(
                 "wake_${s.source.name.lowercase()}",

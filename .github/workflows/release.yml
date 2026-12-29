@@ -2,14 +2,15 @@ name: Release
 
 # Buduje podpisany APK z tagu vX.Y.Z, dołącza sumę SHA-256 i poświadczenie pochodzenia (build provenance),
 # żeby każdy mógł sprawdzić, że plik w Releases powstał z kodu w repozytorium:
-#   gh attestation verify BatteryWatch-X.Y.Z.apk --repo FoxSoftware-code/BatteryWatch
+#   gh attestation verify BatteryWatch-X.Y.Z.apk --repo Jack4B/BatteryWatch
 #
 # Wymagane sekrety repozytorium:
 #   KEYSTORE_BASE64   – plik .jks zakodowany base64 (base64 -w0 release.jks)
 #   KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
 # KEYSTORE_BASE64 musi być tym samym kluczem, którym podpisano dotychczasowe wydania, inaczej aktualizacja
 # się nie zainstaluje (inny podpis = odinstalowanie i utrata danych aplikacji).
-# Release tworzy ten workflow: nie twórz go ręcznie dla tego samego tagu.
+# Wystarczy wypchnąć tag albo utworzyć Release z nowym tagiem na stronie GitHuba:
+# workflow sam dołączy do niego APK, sumę kontrolną i opis zmian.
 
 on:
   push:
@@ -69,9 +70,13 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           # Notatki z sekcji danej wersji w CHANGELOG.md
           awk -v v="$VERSION" '$0 ~ "^## \\["v"\\]"{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" \
-            "${{ steps.apk.outputs.file }}" "${{ steps.apk.outputs.file }}.sha256" \
-            --title "$VERSION" --notes-file notes.md
+          FILES=("${{ steps.apk.outputs.file }}" "${{ steps.apk.outputs.file }}.sha256")
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$VERSION" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" "${FILES[@]}" --title "$VERSION" --notes-file notes.md
+          fi
 
       - name: Sprzątanie klucza
         if: always()

@@ -2,7 +2,7 @@ package pl.foxsoftware.batterywatch.data
 
 import android.content.Context
 
-/** Wynik zużycia przy zgaszonym ekranie z poprzedniego cyklu ładowania, do porównania „przed i po”. */
+/** Wynik zużycia przy zgaszonym ekranie z ostatniego cyklu, w którym dało się go zmierzyć, do porównania „przed i po”. */
 data class PreviousCycle(val analyzedAt: Long, val offPctPerHour: Double)
 
 /**
@@ -31,10 +31,9 @@ class PlanPrefs(context: Context) {
         val lastCycle = p.getString(KEY_LAST_CYCLE, null)
         val e = p.edit()
         if (lastCycle != null && lastCycle != cycleId) {
+            // Cykl za krótki na wynik (np. statystyki wyzerowane po kilku minutach) nie kasuje wcześniejszego punktu odniesienia
             if (p.contains(KEY_LAST_RATE)) {
                 e.putLong(KEY_PREV_AT, p.getLong(KEY_LAST_AT, 0)).putFloat(KEY_PREV_RATE, p.getFloat(KEY_LAST_RATE, 0f))
-            } else {
-                e.remove(KEY_PREV_AT).remove(KEY_PREV_RATE)
             }
             e.remove(KEY_DONE)
         }

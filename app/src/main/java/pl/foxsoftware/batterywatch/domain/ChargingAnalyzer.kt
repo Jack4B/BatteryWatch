@@ -16,6 +16,7 @@ data class ChargeSample(
     /** BatteryManager.BATTERY_STATUS_*. */
     val status: Int,
 ) {
+    /** 0, gdy napięcie jest nieznane. */
     val powerW: Double get() = currentMa * voltageMv / 1_000_000.0
 }
 
@@ -46,6 +47,14 @@ data class ChargeSummary(
     val etaFullMs: Long?,
 )
 
+/** Poniżej kilku procent albo minut podsumowanie nic nie mówi. */
+val ChargeSummary.worthSummary get() = endLevel - startLevel >= 5 && durationMs >= 5 * 60_000
+
+/** Tytuł i treść powiadomienia po odłączeniu ładowarki. */
+fun ChargeSummary.message(): Pair<Txt, Txt> =
+    txt(R.string.notif_charged_title, startLevel, endLevel, FindingsEngine.fmt(durationMs)) to
+        txt(R.string.notif_charged_text, mahAdded, avgPowerW, maxTempC)
+
 /** [id] jest stały (do testów i kluczy UI), tekst rozwiązuje UI. */
 data class ChargeNote(val id: String, val severity: Severity, val title: Txt, val detail: Txt)
 
@@ -58,7 +67,7 @@ object ChargingAnalyzer {
     /** Przerwy dłuższe niż to (np. zabity proces) nie są liczone jako czas ładowania. */
     private const val MAX_GAP_MS = 120_000L
 
-    fun summarize(samples: List<ChargeSample>, capacityHintMah: Int = 5500): ChargeSummary? {
+    fun summarize(samples: List<ChargeSample>, capacityHintMah: Int? = null): ChargeSummary? {
         if (samples.size < 2) return null
         val first = samples.first()
         val last = samples.last()
@@ -134,7 +143,7 @@ object ChargingAnalyzer {
      * Najpierw z tempa zmiany poziomu w ostatnich 10 min, a gdy poziom stoi, z prądu.
      * Powyżej 80% prąd maleje, więc wynik z prądu to dolna granica.
      */
-    fun etaToFull(samples: List<ChargeSample>, capacityMah: Int): Long? {
+    fun etaToFull(samples: List<ChargeSample>, capacityMah: Int?): Long? {
         val last = samples.lastOrNull() ?: return null
         if (last.levelPct >= 100 || last.status != STATUS_CHARGING) return null
         val windowStart = samples.lastOrNull { last.timestamp - it.timestamp >= 10 * 60_000 }
@@ -144,7 +153,8 @@ object ChargingAnalyzer {
             if (gained >= 2 && h > 0) return ((100 - last.levelPct) / (gained / h) * 3_600_000).toLong()
         }
         val recentMa = samples.takeLast(6).map { it.currentMa }.average()
-        if (recentMa < 50) return null
+        // Bez znanej pojemności nie zgadujemy: szacunek pojawi się, gdy poziom zacznie rosnąć
+        if (recentMa < 50 || capacityMah == null) return null
         val remainingMah = capacityMah * (100 - last.levelPct) / 100.0
         return (remainingMah / recentMa * 3_600_000).toLong()
     }
@@ -215,14 +225,7 @@ object ChargingAnalyzer {
         }
     }
 
-    /** Zmniejsza liczbę punktów do wykresu (średnia w kubełkach). */
-    fun downsample(values: List<Float>, maxPoints: Int = 300): List<Float> {
-        if (values.size <= maxPoints) return values
-        val bucket = values.size.toDouble() / maxPoints
-        return List(maxPoints) { i ->
-            val from = (i * bucket).toInt()
-            val to = ((i + 1) * bucket).toInt().coerceAtMost(values.size).coerceAtLeast(from + 1)
-            values.subList(from, to).average().toFloat()
-        }
-    }
+    /** Przebieg ładowania do wykresu; przerwa w pomiarach (np. zabity proces) urywa linię. */
+    fun series(samples: List<ChargeSample>, value: (ChargeSample) -> Float): List<List<TimePoint>> =
+        ChartScale.segments(samples.map { TimePoint(it.timestamp, value(it), if (it.screenOn) 1f else 0f) }, MAX_GAP_MS)
 }

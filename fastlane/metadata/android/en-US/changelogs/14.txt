@@ -1,0 +1,1 @@
+The report for AI always shows current phone settings. The app warns when something else changes a setting back, and when battery statistics were reset without a full charge.

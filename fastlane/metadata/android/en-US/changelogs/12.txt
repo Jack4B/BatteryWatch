@@ -1,0 +1,1 @@
+Report for AI: copy your battery data with ready instructions and ask any AI assistant for a repair plan (Diagnosis → Repair plan). The app sends nothing by itself. Protection notes on the suspects list are shown once and in full.

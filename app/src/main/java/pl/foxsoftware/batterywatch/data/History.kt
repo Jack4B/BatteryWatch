@@ -11,7 +11,10 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import pl.foxsoftware.batterywatch.charging.ChargingTrigger
+import pl.foxsoftware.batterywatch.data.diag.Diag
+import pl.foxsoftware.batterywatch.state.graph
 import java.util.concurrent.TimeUnit
 
 data class Sample(
@@ -102,8 +105,8 @@ class HistoryDb(context: Context) : SQLiteOpenHelper(context, "history.db", null
 class HistoryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val db = HistoryDb(applicationContext)
-        val live = DeviceReader(applicationContext).live()
+        val db = applicationContext.graph.historyDb
+        val live = applicationContext.graph.reader.live()
         val prev = db.last()
         val from = prev?.timestamp ?: (live.timestamp - 15 * 60_000)
         db.insert(
@@ -116,9 +119,17 @@ class HistoryWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 screenOnFraction = screenOnFraction(applicationContext, from, live.timestamp, live.screenOn),
             ),
         )
+        // Alert to dodatek: jego błąd nie może przerwać zbierania próbek
+        try {
+            applicationContext.graph.alerts.check()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.error("alert", e)
+        }
         // Wyzwalacz monitora ładowania uzbrajamy tylko przy odłączonej ładowarce, inaczej odpalałby co 15 min
         if (!live.charging && live.plugged == null) {
-            ChargingPrefs(applicationContext).suppressedUntilUnplug = false
+            applicationContext.graph.chargingPrefs.suppressedUntilUnplug = false
             ChargingTrigger.arm(applicationContext)
         }
         return Result.success()

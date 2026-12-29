@@ -14,6 +14,10 @@ data class CpuInfo(
     val rawHead: String? = null,
 )
 
+/** Pakiet procesu: "com.app:remote" -> "com.app"; null dla procesów natywnych ("logd", "kworker/0:1"). */
+val ProcessCpu.packageName: String?
+    get() = name.substringBefore(':').takeIf { '.' in it && '/' !in it }
+
 /** Parser `dumpsys cpuinfo` (średnie obciążenie z ostatnich kilkudziesięciu sekund). */
 object CpuInfoParser {
 
@@ -26,7 +30,7 @@ object CpuInfoParser {
         val procs = lines.mapNotNull { l ->
             line.find(l)?.let {
                 ProcessCpu(
-                    pid = it.groupValues[2].toInt(),
+                    pid = it.groupValues[2].toIntOrNull() ?: return@let null,
                     name = it.groupValues[3],
                     totalPct = BatteryStatsParser.parseNumber(it.groupValues[1]),
                     userPct = BatteryStatsParser.parseNumber(it.groupValues[4]),
@@ -35,7 +39,7 @@ object CpuInfoParser {
             }
         }
         val window = lines.firstOrNull { it.trimStart().startsWith("CPU usage from") }?.trimStart()?.substringAfter("CPU usage from ")?.substringBefore(" (")
-        val ms = window?.let { Regex("""(\d+)ms to (\d+)ms ago""").find(it) }
+        val ms = window?.let { Regex("""(\d{1,15})ms to (\d{1,15})ms ago""").find(it) }
         return CpuInfo(
             windowSeconds = ms?.let { (it.groupValues[1].toLong() - it.groupValues[2].toLong()) / 1000 },
             windowRaw = if (ms == null) window else null,

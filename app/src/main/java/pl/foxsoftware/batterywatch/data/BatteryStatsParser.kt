@@ -31,6 +31,16 @@ data class AppUsage(
     val onBatteryMah get() = onBatteryScreenOnMah + onBatteryScreenOffMah
 }
 
+/** Z czego wiadomo, ile aplikacja zużyła przy zgaszonym ekranie. */
+enum class DrainSplit {
+    /** Android 16+: system sam dzieli zużycie na ekran włączony i zgaszony. */
+    SCREEN,
+    /** Android 13–15: podział na pierwszy plan i tło. Tło traktujemy jak zużycie przy zgaszonym ekranie. */
+    PROCESS_STATE,
+    /** Android 12: tylko suma, bez podziału. Nie zgadujemy, ile z niej to tło. */
+    NONE,
+}
+
 data class TimedEntry(val owner: String?, val name: String, val durationMs: Long, val count: Int)
 
 data class BatteryStatsReport(
@@ -56,7 +66,10 @@ data class BatteryStatsReport(
     val wifiMulticastWakelockMs: Long,
     /** Udział czasu włączonego ekranu w kubełkach jasności: dark/dim/medium/light/bright -> %. */
     val brightnessPct: Map<String, Double>,
-    val wifiDisconnectedMs: Long,
+    /** Wi-Fi włączone, ale bez połączenia. null, gdy telefon nie podał stanów Wi-Fi (to nie to samo co zero). */
+    val wifiDisconnectedMs: Long?,
+    /** Wi-Fi wyłączone; null jak wyżej. */
+    val wifiOffMs: Long? = null,
     /**
      * Udział czasu ze słabym sygnałem komórkowym, w %: "poor" + "very poor" z rozkładu RSRP,
      * a gdy go nie ma (AOSP, Pixel) "none" + "poor" z "Phone signal levels".
@@ -70,19 +83,37 @@ data class BatteryStatsReport(
     val apps: List<AppUsage>,
     val partialWakelocks: List<TimedEntry>,
     val kernelWakelocks: List<TimedEntry>,
+    /** Kto skanował Bluetooth. Android liczy te czasy osobno dla każdej aplikacji, bywają dłuższe niż [bluetoothScanMs]. */
+    val bluetoothScans: List<TimedEntry> = emptyList(),
     val wakeupReasons: List<TimedEntry>,
     /** Chwila ostatniego resetu statystyk ("Start clock time"), czyli identyfikator cyklu ładowania; null, gdy brak. */
     val startClockTime: String? = null,
+    /** Skąd pochodzi podział zużycia aplikacji na ekran włączony i zgaszony. */
+    val split: DrainSplit = DrainSplit.SCREEN,
 ) {
     val screenOffPctPerHour: Double
         get() = perHour(dischargedPctScreenOff.toDouble(), screenOffTimeMs)
     val screenOnPctPerHour: Double
         get() = perHour(dischargedPctScreenOn.toDouble(), screenOnTimeMs)
 
+    /**
+     * Android zeruje statystyki po naładowaniu, ale mogą je wyzerować też inne aplikacje albo sam system w środku cyklu.
+     * @param levelPct poziom baterii w chwili odczytu.
+     * @return najwyższy możliwy poziom baterii przy zerowaniu, gdy na pewno nie było to pełne ładowanie; inaczej null.
+     * Doładowania w międzyczasie mogą ten poziom tylko zawyżyć, więc nie ma fałszywych alarmów.
+     */
+    fun resetBelowFull(levelPct: Int?): Int? {
+        // Długa praca bez żadnego spadku = telefon nie podał spadku, a nie że bateria nic nie zużyła
+        if (levelPct == null || (dischargedPctUpper == 0 && timeOnBatteryMs > 3_600_000L)) return null
+        return (levelPct + dischargedPctUpper).takeIf { it < CHARGED_PCT }
+    }
+
     fun globalOnBatteryScreenOff(component: String): PowerComponent? =
         globalPower[STATE_BATTERY_SCREEN_OFF]?.get(component)
 
     companion object {
+        /** Od tylu procent Android uznaje, że bateria została naładowana, i zaczyna statystyki od nowa. */
+        private const val CHARGED_PCT = 80
         const val STATE_TOTAL = "total"
         const val STATE_BATTERY_SCREEN_ON = "on battery, screen on"
         const val STATE_BATTERY_SCREEN_OFF = "on battery, screen off/doze"
@@ -103,7 +134,7 @@ object BatteryStatsParser {
     fun parseDuration(text: String): Long {
         var total = 0L
         for (m in durationToken.findAll(text)) {
-            val v = m.groupValues[1].toLong()
+            val v = m.groupValues[1].toLongOrNull() ?: 0
             total += when (m.groupValues[2]) {
                 "d" -> v * 86_400_000
                 "h" -> v * 3_600_000
@@ -115,8 +146,21 @@ object BatteryStatsParser {
         return total
     }
 
-    /** Liczby w dumpsys mogą mieć przecinek dziesiętny (locale pl). */
-    fun parseNumber(text: String): Double = text.trim().replace(',', '.').toDouble()
+    /**
+     * Liczby w dumpsys mogą mieć przecinek dziesiętny (locale pl) albo separatory tysięcy ("1.234,5", "1,234,567").
+     * Nieczytelna liczba daje 0: jedna dziwna linia nie może wywrócić całej analizy.
+     */
+    fun parseNumber(text: String): Double {
+        val t = text.trim()
+        val last = t.lastIndexOfAny(charArrayOf(',', '.'))
+        if (last < 0) return t.toDoubleOrNull() ?: 0.0
+        val separators = t.count { it == ',' || it == '.' }
+        // Kilka takich samych separatorów to tysiące; kilka różnych: ostatni jest dziesiętny
+        val allSame = separators > 1 && t.none { (it == ',' || it == '.') && it != t[last] }
+        fun digits(s: String) = s.filter { it != ',' && it != '.' }
+        val normalized = if (allSame) digits(t) else digits(t.substring(0, last)) + "." + t.substring(last + 1)
+        return normalized.toDoubleOrNull() ?: 0.0
+    }
 
     /** "757,28MB" -> bajty. */
     fun parseBytes(text: String): Long {
@@ -133,12 +177,13 @@ object BatteryStatsParser {
 
     /** "u0a456" -> 10456, "u10a12" -> 1010012, "1000" -> 1000. */
     fun parseUid(label: String): Int {
-        val m = Regex("""u(\d+)a(\d+)""").matchEntire(label)
-        if (m != null) return m.groupValues[1].toInt() * 100_000 + 10_000 + m.groupValues[2].toInt()
-        val s = Regex("""u(\d+)s(\d+)""").matchEntire(label)
-        if (s != null) return s.groupValues[1].toInt() * 100_000 + s.groupValues[2].toInt()
-        return label.toIntOrNull() ?: -1
+        val m = uidLabel.matchEntire(label) ?: return label.toIntOrNull() ?: -1
+        val user = m.groupValues[1].toIntOrNull()?.takeIf { it < 10_000 } ?: return -1
+        val id = m.groupValues[3].toIntOrNull()?.takeIf { it < 100_000 } ?: return -1
+        return user * 100_000 + (if (m.groupValues[2] == "a") 10_000 else 0) + id
     }
+
+    private val uidLabel = Regex("""u(\d+)([as])(\d+)""")
 
     fun parse(dump: String): BatteryStatsReport {
         val all = dump.lines()
@@ -163,7 +208,7 @@ object BatteryStatsParser {
             lines.firstOrNull { it.trim().startsWith(prefix) }?.substringAfter(prefix)?.trim()?.toIntOrNull() ?: 0
 
         val screenOnLine = header("Screen on: ")
-        val screenOnCount = screenOnLine?.let { Regex("""\)\s*(\d+)x""").find(it)?.groupValues?.get(1)?.toInt() } ?: 0
+        val screenOnCount = screenOnLine?.let { Regex("""\)\s*(\d+)x""").find(it)?.groupValues?.get(1)?.toIntOrNull() } ?: 0
 
         // Jasność ekranu
         val brightness = mutableMapOf<String, Double>()
@@ -175,12 +220,13 @@ object BatteryStatsParser {
             }
         }
 
-        // Wi-Fi rozłączone
+        // Stany Wi-Fi. Zrzut pomija stany z zerowym czasem, więc zero jest pewne tylko wtedy, gdy podał jakikolwiek inny.
         val wifiStatesIdx = lines.indexOfFirst { it.trim() == "Wifi states:" }
-        val wifiDisconn = if (wifiStatesIdx >= 0) {
-            lines.drop(wifiStatesIdx + 1).take(8).firstOrNull { it.trim().startsWith("disconn ") }
-                ?.let { parseDuration(it.substringBefore("(")) } ?: 0L
-        } else 0L
+        val wifiState = Regex("""^\s+(\w+) ($DURATION_CHARS) \(""")
+        val wifiStates = if (wifiStatesIdx < 0) emptyMap() else lines.drop(wifiStatesIdx + 1)
+            .takeWhile { !it.trimEnd().endsWith(":") }.mapNotNull { wifiState.find(it) }
+            .associate { it.groupValues[1] to parseDuration(it.groupValues[2]) }
+        fun wifiMs(vararg states: String) = if (wifiStates.isEmpty()) null else states.sumOf { wifiStates[it] ?: 0L }
 
         // Słaby sygnał komórkowy
         val rsrpIdx = lines.indexOfFirst { it.contains("Cellular Rx signal strength (RSRP):") }
@@ -201,7 +247,7 @@ object BatteryStatsParser {
             }
         }
 
-        val (globalPower, apps) = parseEstimatedPower(lines)
+        val (globalPower, apps, split) = parseEstimatedPower(lines)
         val details = parseUidDetails(lines)
         val mergedApps = apps.map { app -> details[app.uidLabel]?.let { d -> d(app) } ?: app }
 
@@ -227,7 +273,8 @@ object BatteryStatsParser {
             partialWakelockMs = headerDuration("Total partial wakelock time: "),
             wifiMulticastWakelockMs = headerDuration("Total WiFi Multicast wakelock time: "),
             brightnessPct = brightness,
-            wifiDisconnectedMs = wifiDisconn,
+            wifiDisconnectedMs = wifiMs("disconn", "no_net", "scanning"),
+            wifiOffMs = wifiMs("off"),
             cellPoorSignalPct = poorPct,
             signalScanningMs = lines.firstOrNull { it.trim().startsWith("Signal scanning time:") }
                 ?.let { parseDuration(it.substringAfter("Signal scanning time:").substringBefore("(")) } ?: 0L,
@@ -236,19 +283,29 @@ object BatteryStatsParser {
             apps = mergedApps.sortedByDescending { it.onBatteryMah },
             partialWakelocks = parseTimedSection(lines, "All partial wake locks:", "Wake lock ", hasOwner = true),
             kernelWakelocks = parseTimedSection(lines, "All kernel wake locks:", "Kernel Wake lock ", hasOwner = false),
+            bluetoothScans = parseBluetoothScans(lines),
             wakeupReasons = parseTimedSection(lines, "All wakeup reasons:", "Wakeup reason ", hasOwner = false),
             startClockTime = header("Start clock time: ")?.trim()?.takeIf { it.isNotEmpty() },
+            split = split,
         )
     }
 
     private val stateHeader = Regex("""^\s+\((on battery|not on battery), (screen on|screen off/doze)\)\s*(.*)$""")
-    private val globalComponent = Regex("""^\s+(\w+): ([\d.]+) apps: [\d.]+(?: duration: (.+))?$""")
-    private val uidHeader = Regex("""^  UID (\S+): ([\d.]+)""")
-    private val componentToken = Regex("""(\w+)=([\d.]+)(?: \(([^)]*)\))?""")
+    // Android 12–15 dopisuje model pomiaru: "cpu: 12.3 [measured] apps: 10"
+    private val globalComponent = Regex("""^\s+(\w+): ([\d.,]+)(?: \[[^]]*])? apps: [\d.,]+(?: duration: (.+))?$""")
+    // Android 16: "  UID u0a1: 5", niżej linie stanów. Android 12–15: "    UID u0a1: 5 fg: 1 bg: 4 ( cpu=5 cpu:bg=4 )"
+    private val uidHeader = Regex("""^ {2,6}UID (\S+): ([\d.,]+)(.*)$""")
+    private val componentToken = Regex("""(\w+)=([\d.,]+)(?: \(([^)]*)\))?""")
+    private val stateComponentToken = Regex("""(\w+):(bg|fgs|cached)=([\d.,]+)(?: \(([^)]*)\))?""")
+    private val processState = Regex("""\b(fg|bg|fgs|cached): ([\d.,]+)""")
 
-    private fun parseEstimatedPower(lines: List<String>): Pair<Map<String, Map<String, PowerComponent>>, List<AppUsage>> {
+    private data class EstimatedPower(
+        val global: Map<String, Map<String, PowerComponent>>, val apps: List<AppUsage>, val split: DrainSplit,
+    )
+
+    private fun parseEstimatedPower(lines: List<String>): EstimatedPower {
         val idx = lines.indexOfFirst { it.trim() == "Estimated power use (mAh):" }
-        if (idx < 0) return emptyMap<String, Map<String, PowerComponent>>() to emptyList()
+        if (idx < 0) return EstimatedPower(emptyMap(), emptyList(), DrainSplit.NONE)
 
         val global = mutableMapOf<String, MutableMap<String, PowerComponent>>()
         val apps = mutableListOf<AppUsage>()
@@ -256,7 +313,7 @@ object BatteryStatsParser {
         var i = idx + 1
 
         // Blok "Global"
-        while (i < lines.size && !lines[i].startsWith("  UID ")) {
+        while (i < lines.size && !uidHeader.containsMatchIn(lines[i])) {
             val l = lines[i]
             if (l.isBlank()) break
             val sh = stateHeader.find(l)
@@ -266,28 +323,48 @@ object BatteryStatsParser {
                 globalComponent.find(l)?.let {
                     val dur = it.groupValues[3].takeIf(String::isNotBlank)?.let(::parseDuration)
                     global.getOrPut(state) { mutableMapOf() }[it.groupValues[1]] =
-                        PowerComponent(it.groupValues[2].toDouble(), dur)
+                        PowerComponent(parseNumber(it.groupValues[2]), dur)
                 }
             }
             i++
         }
 
         // Bloki UID
+        var screenSplit = false
+        var processSplit = false
         while (i < lines.size) {
             val l = lines[i]
             if (l.isBlank()) break
             val uh = uidHeader.find(l)
             if (uh == null) { i++; continue }
             val label = uh.groupValues[1]
-            val total = uh.groupValues[2].toDouble()
+            val total = parseNumber(uh.groupValues[2])
+            val inline = uh.groupValues[3]
             val perState = mutableMapOf<String, Map<String, PowerComponent>>()
             i++
-            while (i < lines.size && lines[i].startsWith("      ")) {
+            while (i < lines.size && lines[i].startsWith("      ") && !uidHeader.containsMatchIn(lines[i])) {
                 stateHeader.find(lines[i])?.let { sh ->
                     perState["${sh.groupValues[1]}, ${sh.groupValues[2]}"] = parseComponents(sh.groupValues[3])
                 }
                 i++
             }
+            if (perState.isEmpty()) {
+                // Starszy format: całość to zużycie na baterii, a podział jest najwyżej na pierwszy plan i tło
+                val states = processState.findAll(inline.substringBefore("( ")).associate { it.groupValues[1] to parseNumber(it.groupValues[2]) }
+                if (states.isNotEmpty()) processSplit = true
+                val background = ((states["bg"] ?: 0.0) + (states["fgs"] ?: 0.0) + (states["cached"] ?: 0.0)).coerceAtMost(total)
+                apps += AppUsage(
+                    uid = parseUid(label),
+                    uidLabel = label,
+                    totalMah = total,
+                    onBatteryScreenOnMah = total - background,
+                    onBatteryScreenOffMah = background,
+                    chargingMah = 0.0,
+                    screenOffComponents = parseBackgroundComponents(inline.substringAfter("( ", "")),
+                )
+                continue
+            }
+            screenSplit = true
             fun sum(s: String) = perState[s]?.values?.sumOf { it.mah } ?: 0.0
             apps += AppUsage(
                 uid = parseUid(label),
@@ -299,8 +376,23 @@ object BatteryStatsParser {
                 screenOffComponents = perState[BatteryStatsReport.STATE_BATTERY_SCREEN_OFF] ?: emptyMap(),
             )
         }
-        return global to apps
+        val split = when {
+            screenSplit -> DrainSplit.SCREEN
+            processSplit -> DrainSplit.PROCESS_STATE
+            else -> DrainSplit.NONE
+        }
+        return EstimatedPower(global, apps, split)
     }
+
+    /** "cpu=5 cpu:fg=1 cpu:bg=3 cpu:fgs=1" -> cpu = 4 (tylko praca w tle). */
+    private fun parseBackgroundComponents(text: String): Map<String, PowerComponent> =
+        stateComponentToken.findAll(text).groupBy { it.groupValues[1] }.mapValues { (_, tokens) ->
+            PowerComponent(
+                tokens.sumOf { parseNumber(it.groupValues[3]) },
+                tokens.mapNotNull { m -> m.groupValues[4].takeIf(String::isNotBlank)?.let(::parseDuration) }
+                    .takeIf { it.isNotEmpty() }?.sum(),
+            )
+        }
 
     /** "cpu=5.68 cpu:bg=0.612 flashlight=137 (46m 57s 934ms)" -> tylko składowe główne (bez ":"). */
     private fun parseComponents(text: String): Map<String, PowerComponent> {
@@ -310,7 +402,7 @@ object BatteryStatsParser {
             // ale dopasowałby "bg=..." z "cpu:bg=...". Sprawdzamy znak przed dopasowaniem.
             if (m.range.first > 0 && text[m.range.first - 1] == ':') continue
             out[m.groupValues[1]] = PowerComponent(
-                m.groupValues[2].toDouble(),
+                parseNumber(m.groupValues[2]),
                 m.groupValues[3].takeIf(String::isNotBlank)?.let(::parseDuration),
             )
         }
@@ -338,7 +430,7 @@ object BatteryStatsParser {
                     t.startsWith("Background for:") -> bg = parseDuration(t)
                     t.startsWith("Cached for:") -> cached = parseDuration(t)
                     t.startsWith("Wakeup alarm ") ->
-                        alarms += Regex(""": (\d+) times""").find(t)?.groupValues?.get(1)?.toInt() ?: 0
+                        alarms += Regex(""": (\d+) times""").find(t)?.groupValues?.get(1)?.toIntOrNull() ?: 0
                     t.startsWith("Total cpu time: ") -> {
                         cpuU = parseDuration(t.substringAfter("u=").substringBefore("s="))
                         cpuS = parseDuration(t.substringAfter("s="))
@@ -360,6 +452,20 @@ object BatteryStatsParser {
         return out
     }
 
+    private val bluetoothScan = Regex("""^ {4}Bluetooth Scan \(total actual realtime\): ($DURATION_CHARS) \((\d+) times\)""")
+
+    /** Czas skanowania stoi w bloku szczegółowym UID, także aplikacji, których nie ma w szacunku zużycia. */
+    private fun parseBluetoothScans(lines: List<String>): List<TimedEntry> {
+        var owner: String? = null
+        val out = mutableListOf<TimedEntry>()
+        for (l in lines) {
+            uidDetailHeader.find(l)?.let { owner = it.groupValues[1] }
+            val m = bluetoothScan.find(l) ?: continue
+            out += TimedEntry(owner ?: continue, "Bluetooth", parseDuration(m.groupValues[1]), m.groupValues[2].toIntOrNull() ?: 0)
+        }
+        return out.filter { it.durationMs > 0 }.sortedByDescending { it.durationMs }
+    }
+
     private fun parseTimedSection(lines: List<String>, header: String, prefix: String, hasOwner: Boolean): List<TimedEntry> {
         val idx = lines.indexOfFirst { it.trim() == header }
         if (idx < 0) return emptyList()
@@ -374,7 +480,7 @@ object BatteryStatsParser {
                 owner = name.substringBefore(' ')
                 name = name.substringAfter(' ')
             }
-            out += TimedEntry(owner, name, parseDuration(m.groupValues[2]), m.groupValues[3].toInt())
+            out += TimedEntry(owner, name, parseDuration(m.groupValues[2]), m.groupValues[3].toIntOrNull() ?: 0)
         }
         return out.sortedByDescending { it.durationMs }
     }

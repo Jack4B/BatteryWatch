@@ -1,0 +1,4 @@
+- See which apps keep Bluetooth scanning
+- The repair plan no longer suggests restricting apps you left alone
+- Bluetooth and modem wakeups recognized on MediaTek phones
+- Shows how long Wi-Fi was turned off

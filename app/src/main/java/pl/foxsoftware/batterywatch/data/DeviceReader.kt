@@ -6,7 +6,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
@@ -14,15 +13,14 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
-import android.provider.Telephony
-import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
-import android.view.inputmethod.InputMethodManager
 import androidx.annotation.StringRes
 import pl.foxsoftware.batterywatch.R
+import pl.foxsoftware.batterywatch.domain.ChangeKind
 import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
 import pl.foxsoftware.batterywatch.domain.FixAction
 import pl.foxsoftware.batterywatch.domain.GestureShortcuts
+import pl.foxsoftware.batterywatch.domain.PowerSetting
 import pl.foxsoftware.batterywatch.domain.txt
 
 data class LiveBattery(
@@ -30,6 +28,7 @@ data class LiveBattery(
     val levelPct: Int,
     /** Dodatni = pobór z baterii, ujemny = ładowanie. */
     val dischargeMa: Int,
+    /** 0 = telefon nie podaje napięcia. */
     val voltageMv: Int,
     val temperatureC: Double,
     val charging: Boolean,
@@ -38,7 +37,8 @@ data class LiveBattery(
     val chargeCounterUah: Long?,
     val screenOn: Boolean,
 ) {
-    val powerMw: Double get() = dischargeMa * voltageMv / 1000.0
+    /** null, gdy napięcie jest nieznane: wtedy moc to „–”, a nie 0 W. */
+    val powerMw: Double? get() = if (voltageMv > 0) dischargeMa * voltageMv / 1000.0 else null
 }
 
 data class PermissionStatus(
@@ -48,6 +48,8 @@ data class PermissionStatus(
     val writeSettings: Boolean,
     val usageStats: Boolean,
 ) {
+    /** Tyle wystarcza do odczytu batterystats; zapis ustawień to osobna sprawa. */
+    val canReadStats get() = dump && batteryStats && usageStats
     val allAdbGranted get() = dump && batteryStats && writeSecureSettings && usageStats
 
     /** Nazwy brakujących uprawnień nadawanych przez ADB (lub Shizuku), do komunikatu. */
@@ -103,13 +105,21 @@ class DeviceReader(private val context: Context) {
             timestamp = System.currentTimeMillis(),
             levelPct = level,
             dischargeMa = normalizeCurrent(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW), plugged == 0, charging),
-            voltageMv = sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0,
+            voltageMv = VoltageNormalizer.toMv(sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0),
             temperatureC = (sticky?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10.0,
             charging = charging,
             plugged = pluggedLabel(plugged),
             chargeCounterUah = counter,
             screenOn = pm.isInteractive,
         )
+    }
+
+    /** Surowe odczyty do raportu błędu: producenci podają je w różnych jednostkach. */
+    fun rawReadings(): String {
+        val sticky = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        return "voltage=${sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)}, " +
+            "current=${bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)}, " +
+            "counter=${bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)}"
     }
 
     fun charger(): ChargerInfo {
@@ -181,7 +191,19 @@ class DeviceReader(private val context: Context) {
             levelPct = live.levelPct,
             chargeCounterUah = live.chargeCounterUah,
             activeSims = activeSims(),
+            power = PowerSetting.entries.mapNotNull { s -> readInt(s.kind, s.key, s.default)?.let { s to (it != 0) } }.toMap(),
+            saverLevel = readInt(ChangeKind.GLOBAL, PowerSetting.SAVER_LEVEL, 0),
         )
+    }
+
+    /** Niezapisane ustawienie ma wartość [default]; null = telefon go nie zna albo nie pozwala odczytać. */
+    private fun readInt(kind: ChangeKind, key: String, default: Int?): Int? = try {
+        val cr = context.contentResolver
+        val value = if (kind == ChangeKind.SECURE) Settings.Secure.getString(cr, key) else Settings.Global.getString(cr, key)
+        if (value == null) default else value.toIntOrNull()
+    } catch (_: SecurityException) {
+        // Od Androida 12 system odmawia odczytu części ukrytych ustawień
+        null
     }
 
     /**
@@ -189,7 +211,7 @@ class DeviceReader(private val context: Context) {
      * (np. po `cmd wifi set-scan-always-available`). Global zostaje tylko jako zapas.
      */
     @Suppress("DEPRECATION")
-    private fun wifiScanAlways(): Boolean? = try {
+    fun wifiScanAlways(): Boolean? = try {
         context.getSystemService(WifiManager::class.java)?.isScanAlwaysAvailable
     } catch (_: Exception) {
         null
@@ -279,215 +301,4 @@ private fun learnCurrentConvention(context: Context, raw: Int, onBattery: Boolea
     }
     CurrentConventionStore.cached = next
     return next
-}
-
-/** UID -> czytelna nazwa i pakiet. */
-/** Użytkownik aplikacji-klonów (OnePlus/OPPO/Xiaomi „Dual apps”). */
-private const val CLONE_USER_ID = 999
-
-class AppNames(private val context: Context) {
-
-    private val pm = context.packageManager
-    private val cache = mutableMapOf<Int, Pair<String, String?>>()
-
-    private val systemUidNames = mapOf(
-        0 to R.string.uid_kernel,
-        1000 to R.string.uid_android,
-        1001 to R.string.uid_radio,
-        1017 to R.string.uid_keystore,
-        1019 to R.string.uid_drm,
-        1040 to R.string.uid_mediaex,
-        1041 to R.string.uid_audioserver,
-        1046 to R.string.uid_mediacodec,
-        1047 to R.string.uid_cameraserver,
-        1073 to R.string.uid_network_stack,
-        1082 to R.string.uid_art,
-        2000 to R.string.uid_shell,
-    )
-
-    /** Nazwy własne, których się nie tłumaczy. */
-    private val systemUidLiterals = mapOf(1002 to "Bluetooth", 1010 to "Wi-Fi", 1013 to "Media", 1021 to "GPS", 1027 to "NFC")
-
-    /** Etykieta -> UID-y, które ją dostały; do rozróżniania aplikacji o tej samej nazwie (np. dwie "Zdjęcia"). */
-    private val labelOwners = mutableMapOf<String, MutableSet<Int>>()
-
-    @Synchronized
-    private fun resolve(uid: Int): Pair<String, String?> = cache.getOrPut(uid) {
-        systemUidNames[uid]?.let { return@getOrPut context.getString(it) to null }
-        systemUidLiterals[uid]?.let { return@getOrPut it to null }
-        val pkg = packagesForUid(uid)
-            ?: return@getOrPut systemUserName(uid) to null
-        val label = try {
-            // MATCH_UNINSTALLED_PACKAGES: aplikacja może być zainstalowana tylko w innym profilu (np. Private Space).
-            pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES).loadLabel(pm).toString()
-        } catch (_: PackageManager.NameNotFoundException) {
-            pkg
-        }
-        val owners = labelOwners.getOrPut(label) { mutableSetOf() }
-        owners += uid
-        if (owners.size > 1) {
-            // Druga aplikacja o tej samej nazwie: dopisz rozróżnienie obu (pierwsza jest już w cache).
-            owners.filter { it != uid }.forEach { other ->
-                cache[other]?.second?.let { otherPkg -> cache[other] = disambiguate(label, otherPkg, other) to otherPkg }
-            }
-            return@getOrPut disambiguate(label, pkg, uid) to pkg
-        }
-        withClone(label, uid) to pkg
-    }
-
-    /**
-     * Pakiet dla UID-u. UID z innego użytkownika (Private Space, profil służbowy, klon) wymaga od Androida 15
-     * INTERACT_ACROSS_USERS – bez niego getPackagesForUid rzuca SecurityException (issue #13). Wtedy szukamy
-     * tej samej aplikacji (appId) u bieżącego użytkownika; jeśli jej tam nie ma, zostaje numer UID.
-     * Uprawnienie nadaje opcjonalnie setup_permissions.sh.
-     */
-    private fun packagesForUid(uid: Int): String? {
-        try {
-            pm.getPackagesForUid(uid)?.firstOrNull()?.let { return it }
-        } catch (_: SecurityException) {
-        }
-        val appId = uid % 100_000
-        if (appId == uid) return null
-        return try {
-            pm.getPackagesForUid(appId)?.firstOrNull()
-        } catch (_: SecurityException) {
-            null
-        }
-    }
-
-    private fun isOtherUser(uid: Int) = uid / 100_000 != Process.myUid() / 100_000
-
-    private fun withClone(label: String, uid: Int) = when (uid / 100_000) {
-        Process.myUid() / 100_000 -> label
-        CLONE_USER_ID -> context.getString(R.string.app_clone, label)
-        else -> context.getString(R.string.app_other_profile, label)
-    }
-
-    /** "com.oneplus.gallery" -> "Zdjęcia (oneplus)"; gdy to nie pomaga, pełna nazwa pakietu. */
-    private fun disambiguate(label: String, pkg: String, uid: Int): String {
-        val parts = pkg.split('.')
-        val hint = parts.getOrNull(1)?.takeIf { parts.size > 2 && it !in genericSegments } ?: pkg
-        return withClone("$label ($hint)", uid)
-    }
-
-    private val genericSegments = setOf("android", "app", "apps")
-
-    /**
-     * Nazwy kont systemowych (AID z android_filesystem_config.h; zweryfikowane `id -nu` na Androidzie 16),
-     * dla UID-ów bez pakietu i bez przetłumaczonej nazwy. Os.getpwuid nie jest publicznym API.
-     */
-    private val systemAidNames = mapOf(
-        1003 to "graphics", 1012 to "install", 1016 to "vpn", 1018 to "usb", 1020 to "mdnsr", 1023 to "media_rw",
-        1036 to "logd", 1043 to "metricsd", 1044 to "webserv", 1045 to "debuggerd", 1048 to "firewall", 1049 to "trunks",
-        1052 to "dns_tether", 1053 to "webview_zygote", 1055 to "media_audio", 1058 to "tombstoned",
-        1062 to "automotive_evs", 1066 to "statsd", 1067 to "incidentd", 1068 to "secure_element", 1069 to "lmkd",
-        1070 to "llkd", 1071 to "iorapd", 1072 to "gpu_service", 1074 to "gsid", 1075 to "fsverity_cert",
-        1076 to "credstore", 1077 to "external_storage", 1078 to "ext_data_rw", 1079 to "ext_obb_rw",
-        1080 to "context_hub", 1081 to "virtualizationservice", 1083 to "uwb", 1084 to "thread_network", 1085 to "diced",
-        1086 to "dmesgd", 1087 to "jc_weaver", 1088 to "jc_strongbox", 1089 to "jc_identitycred", 1090 to "sdk_sandbox",
-        1091 to "security_log_writer", 1092 to "prng_seeder", 1093 to "uprobestats", 1094 to "cros_ec", 1095 to "mmd",
-        9999 to "nobody",
-    )
-
-    /** UID systemowy bez pakietu: nazwa konta systemowego (np. 1066 -> "System: statsd"), inaczej numer. */
-    private fun systemUserName(uid: Int): String =
-        systemAidNames[uid]?.let { context.getString(R.string.uid_system_named, it) } ?: "UID $uid"
-
-    fun name(uid: Int): String = resolve(uid).first
-    fun packageOf(uid: Int): String? = resolve(uid).second
-
-    /**
-     * Pakiet, który można bezpiecznie ograniczyć w tle. Wykluczamy rdzeń systemu i usługi Google/OnePlus,
-     * ale nie wszystkie aplikacje z flagą systemową (np. preinstalowany YouTube można ograniczyć).
-     * Liczone dla wielu UID-ów naraz (raz na analizę): aplikacje pełniące funkcję w systemie (launcher,
-     * klawiatury, SMS, telefon, ułatwienia dostępu) czytane raz, a nie dla każdej aplikacji.
-     * [companions]: aplikacje towarzyszące urządzeniom (zegarek, Android Auto) z [CompanionAppsParser].
-     * Wynik: UID -> pakiet, tylko dla tych, które wolno ograniczać.
-     */
-    fun restrictablePackages(uids: Iterable<Int>, companions: Set<String> = emptySet()): Map<Int, String> {
-        // Ekran główny (np. com.motorola.launcher3): ograniczenie albo zatrzymanie psuje pulpit.
-        // Włączone klawiatury (np. Gboard): po zatrzymaniu nie da się nic wpisać.
-        // Domyślne SMS i telefon: po ograniczeniu wiadomości i połączenia mogą nie dochodzić.
-        // Ułatwienia dostępu (np. nagrywanie rozmów): ograniczona usługa przestaje działać.
-        // Aplikacje towarzyszące: ograniczenie zrywa połączenie z zegarkiem albo samochodem.
-        val inUse = buildSet {
-            homePackage()?.let(::add)
-            addAll(keyboardPackages())
-            smsPackage()?.let(::add)
-            dialerPackage()?.let(::add)
-            addAll(accessibilityPackages())
-            addAll(companions)
-        }
-        return uids.mapNotNull { uid -> restrictablePackage(uid, inUse)?.let { uid to it } }.toMap()
-    }
-
-    private fun restrictablePackage(uid: Int, inUse: Set<String>): String? {
-        // Polecenia ograniczania działają na bieżącego użytkownika – nie ruszamy aplikacji z innego profilu.
-        if (isOtherUser(uid)) return null
-        val pkg = packageOf(uid) ?: return null
-        if (pkg == context.packageName || pkg in inUse) return null
-        return try {
-            val info = pm.getApplicationInfo(pkg, 0)
-            val system = info.flags and ApplicationInfo.FLAG_SYSTEM != 0
-            val persistent = info.flags and ApplicationInfo.FLAG_PERSISTENT != 0
-            // Prefiks chroni tylko aplikacje systemowe: com.oneplus.note czy com.coloros.translate zainstalowane
-            // ze sklepu to zwykłe aplikacje, choć ich pakiety pasują do prefiksów producenta.
-            val protectedSystem = system && pkg !in restrictableExceptions &&
-                protectedPrefixes.any { pkg == it || pkg.startsWith("$it.") }
-            if (persistent || protectedSystem) null else pkg
-        } catch (_: PackageManager.NameNotFoundException) {
-            null
-        }
-    }
-
-    /** Aplikacja w stanie „zatrzymana” (po Wymuś zatrzymanie, do następnego uruchomienia). */
-    fun isStopped(pkg: String): Boolean = try {
-        pm.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_STOPPED != 0
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
-    }
-
-    /** Domyślny launcher; czytany przy każdej analizie, bo użytkownik może go zmienić. */
-    private fun homePackage(): String? =
-        pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
-            ?.activityInfo?.packageName
-
-    private fun keyboardPackages(): Set<String> =
-        context.getSystemService(InputMethodManager::class.java)
-            ?.enabledInputMethodList?.mapTo(mutableSetOf()) { it.packageName }.orEmpty()
-
-    private fun smsPackage(): String? = try {
-        Telephony.Sms.getDefaultSmsPackage(context)
-    } catch (_: Exception) {
-        null
-    }
-
-    private fun dialerPackage(): String? = try {
-        context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
-    } catch (_: Exception) {
-        null
-    }
-
-    /** Pakiety włączonych usług ułatwień dostępu ("pkg/.Service:pkg2/.Other"). */
-    private fun accessibilityPackages(): Set<String> =
-        Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            ?.split(':')?.mapNotNullTo(mutableSetOf()) { it.substringBefore('/').trim().ifEmpty { null } }
-            .orEmpty()
-
-    /** Zwykłe aplikacje, które tylko przypadkiem pasują do prefiksu w [protectedPrefixes] – wolno je ograniczać. */
-    private val restrictableExceptions = setOf(
-        // Chrome ma pakiet com.android.chrome, ale to zwykła przeglądarka, a nie część systemu.
-        "com.android.chrome",
-    )
-
-    private val protectedPrefixes = listOf(
-        "android", "com.android", "com.google.android.gms", "com.google.android.gsf",
-        "com.google.android.ext", "com.oplus", "com.oneplus", "com.coloros", "com.heytap",
-        "com.qualcomm", "com.qti", "vendor", "org.codeaurora",
-        // Motorola „Konserwacja baterii” (Battery care): ochrona baterii przy ładowaniu, część systemu.
-        "com.motorola.batterycare",
-        // OnePlus/OPPO: usługa AON (com.aiunit.aon), certyfikaty WAPI, powiadomienia operatora (COTA), FIDO.
-        // Tylko te – com.oppo i com.nearme to też zwykłe aplikacje, które wolno ograniczać.
-        "com.aiunit", "com.wapi", "com.cota", "com.fido",
-    )
 }

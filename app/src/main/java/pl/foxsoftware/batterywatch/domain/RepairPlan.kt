@@ -76,6 +76,7 @@ object RepairPlanner {
     private fun key(a: FixAction): String? = when (a) {
         is FixAction.SetSystem -> "system:${a.key}"
         is FixAction.SetGlobal -> "global:${a.key}"
+        is FixAction.SetSecure -> "secure:${a.key}"
         is FixAction.ShellCommand -> "shell:${a.command}"
         is FixAction.RestrictApp -> "restrict:${a.packageName}"
         is FixAction.OpenSettings -> null
@@ -93,6 +94,7 @@ object RepairPlanner {
             "ble_scan_always_enabled" -> device.bleScanAlways?.let { it == (a.value == 1) }
             else -> null
         }
+        is FixAction.SetSecure -> PowerSetting.of(ChangeKind.SECURE, a.key)?.let { device.power[it] }?.let { it == (a.value == 1) }
         is FixAction.ShellCommand -> when {
             a.command.contains("set-scan-always-available disabled") -> device.wifiScanAlways?.let { !it }
             else -> a.command in appliedShell

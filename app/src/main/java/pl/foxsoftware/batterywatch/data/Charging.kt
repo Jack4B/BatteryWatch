@@ -91,7 +91,8 @@ class ChargingDb(context: Context) : SQLiteOpenHelper(context, "charging.db", nu
                     timestamp = c.getLong(0),
                     levelPct = c.getInt(1),
                     currentMa = c.getInt(2),
-                    voltageMv = c.getInt(3),
+                    // Próbki sprzed 1.5.1 mogą mieć napięcie w woltach
+                    voltageMv = VoltageNormalizer.toMv(c.getInt(3)),
                     temperatureC = c.getDouble(4),
                     screenOn = c.getInt(5) == 1,
                     chargeCounterUah = if (c.isNull(6)) null else c.getLong(6),
@@ -151,6 +152,11 @@ class ChargingPrefs(context: Context) {
         get() = sp.getInt("target", 0)
         set(v) = sp.edit().putInt("target", v).apply()
 
+    /** Podsumowanie po odłączeniu ładowarki. */
+    var summary: Boolean
+        get() = sp.getBoolean("summary", true)
+        set(v) = sp.edit().putBoolean("summary", v).apply()
+
     /** Alarm temperatury w °C (0 = wyłączony). */
     var tempAlarmC: Int
         get() = sp.getInt("temp_alarm", 42)
@@ -160,6 +166,11 @@ class ChargingPrefs(context: Context) {
     var suppressedUntilUnplug: Boolean
         get() = sp.getBoolean("suppressed", false)
         set(v) = sp.edit().putBoolean("suppressed", v).apply()
+
+    /** Pojemność fabryczna z ostatniej Diagnozy (0 = nieznana), żeby analiza ładowania nie czekała na kolejną. */
+    var designCapacityMah: Int
+        get() = sp.getInt("design_capacity", 0)
+        set(v) = sp.edit().putInt("design_capacity", v).apply()
 
     /** Ostatnia nieudana próba startu w tle (system zablokował usługę pierwszoplanową). */
     var lastAutoStartFailedAt: Long

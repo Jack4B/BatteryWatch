@@ -28,6 +28,13 @@ body:
     attributes:
       label: Output of setup_permissions.sh
       render: shell
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics / Diagnostyka
+      description: |
+        In the app open Settings > Help, check the preview and choose Copy. Paste the report here.
+        W aplikacji otwórz Ustawienia > Pomoc, sprawdź podgląd i wybierz Kopiuj. Wklej raport tutaj.
   - type: markdown
     attributes:
       value: |

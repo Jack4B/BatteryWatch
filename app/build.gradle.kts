@@ -14,8 +14,8 @@ android {
         applicationId = "pl.foxsoftware.batterywatch"
         minSdk = 31
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.4.2"
+        versionCode = 16
+        versionName = "1.8.1"
     }
 
     // Klucz release w keystore.properties (poza gitem). Bez niego release jest podpisywany kluczem debug.
@@ -83,4 +83,6 @@ dependencies {
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
     testImplementation("junit:junit:4.13.2")
+    // W testach JVM klasy org.json z android.jar tylko rzucają wyjątek; ta sama biblioteka w wersji dla JVM
+    testImplementation("org.json:json:20250517")
 }

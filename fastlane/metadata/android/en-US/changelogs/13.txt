@@ -1,0 +1,1 @@
+Preset from AI: paste the AI's answer, check the list and restrict the selected apps. A backup is made first, in the app and in Downloads, and can be restored with one button. The report for AI now includes package names.
