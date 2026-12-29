@@ -137,11 +137,12 @@ class TranslationsTest {
         )
         val noApps = report.copy(apps = emptyList(), globalPower = emptyMap())
         val weakSignal = report.copy(cellPoorSignalPct = 35.0, signalScanningMs = 2 * 3_600_000L)
-        val findings = listOf(withData, noApps, weakSignal).flatMap {
+        val scanning = report.copy(bluetoothScanMs = report.timeOnBatteryMs, connectivityChanges = 5_000)
+        val findings = listOf(withData, noApps, weakSignal, scanning).flatMap {
             FindingsEngine.evaluate(it, DeviceSnapshot(activeSims = 2), { "App $it" }, { "com.example.app" }, { "com.example.app" })
-        }
+        } + FindingsEngine.evaluate(withData, DeviceSnapshot(), { "App $it" }, { "com.example.app" }, leaveAlone = { true })
         val ids = findings.map { it.id }.toSet()
-        assertTrue(ids.containsAll(setOf("mobile_data_10999", "wake_wifi", "screen_off_drain", "weak_signal")))
+        assertTrue(ids.containsAll(setOf("mobile_data_10999", "wake_wifi", "screen_off_drain", "weak_signal", "bt_scan", "connectivity")))
         assertRenders(findings.flatMap { f -> listOf(f.title, f.detail) + f.actions.map { it.label } })
     }
 

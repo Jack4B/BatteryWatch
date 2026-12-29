@@ -96,7 +96,7 @@
     <string name="gestures_hint_xiaomi">Check Settings → Additional settings → Gesture shortcuts.</string>
     <string name="gestures_hint_generic">Look for "gestures" in Settings search: a screen-off gesture or a button shortcut may turn it on.</string>
     <string name="finding_connectivity_title">Unstable connection (network changes: %1$d)</string>
-    <string name="finding_connectivity_detail">Wi-Fi was disconnected for %1$s and the cellular signal was weak %2$.0f%% of the time. Every switch wakes up the modem and the CPU. Turning off automatic Wi-Fi/mobile data switching (Wi-Fi assistant) and forgetting weak networks helps.</string>
+    <string name="finding_connectivity_detail">The cellular signal was weak %1$.0f%% of the time. Every switch wakes up the modem and the CPU. Turning off automatic Wi-Fi/mobile data switching (Wi-Fi assistant) and forgetting weak networks helps.</string>
     <string name="finding_weak_signal_title">Weak cellular signal</string>
     <string name="finding_weak_signal_detail">The signal was weak %1$.0f%% of the time on battery. With a weak signal the modem transmits harder and longer, and the phone searches for a better cell more often.</string>
     <string name="finding_weak_signal_scanning">The phone searched for a network (no service) for %1$s.</string>
@@ -126,9 +126,9 @@
     <string name="finding_screen_off_no_app_causes">Apps don\'t explain this drain: check the findings about the modem, Wi-Fi and wakeups below.</string>
     <string name="cause_flashlight">Flashlight</string>
     <string name="finding_gps_title">%1$s used GPS for %2$s with the screen off</string>
-    <string name="finding_gps_detail">%1$d mAh. Plan: if the app doesn\'t need your location in the background (navigation, workout tracking), open its permissions and set Location to \"Allow only while using the app\". Leave it if you were recording a route.</string>
+    <string name="finding_gps_detail">%1$d mAh.</string>
     <string name="finding_mobile_data_title">%1$s uses mobile data with the screen off (%2$d mAh)</string>
-    <string name="finding_mobile_data_detail">Received over mobile data in total: %1$.1f MB. Every transfer keeps the modem awake for several seconds. Plan: turn off this app\'s background data (it will still sync over Wi-Fi) or turn on Data Saver; if that\'s not enough, restrict it in the background.</string>
+    <string name="finding_mobile_data_detail">Received over mobile data in total: %1$.1f MB. Every transfer keeps the modem awake for several seconds.</string>
     <string name="finding_wake_title">%1$s: the phone was woken %2$d× (%3$.0f/h)</string>
     <string name="finding_wake_top">Most often: %1$s (longest source: %2$s awake in total).</string>
     <string name="finding_wake_alarm_apps">Most alarms: %1$s.</string>
@@ -827,4 +827,14 @@
     <string name="hist_show_all">Show all days (%1$d)</string>
     <string name="ai_nights_title">Recent nights (23:00–6:00, on battery)</string>
     <string name="ai_night">−%1$.1f%% in %2$.1f h, %3$.1f%%/h, screen on %4$d min</string>
+    <string name="finding_connectivity_wifi">Wi-Fi was off or disconnected for %1$s.</string>
+    <string name="finding_gps_plan">Plan: if the app doesn\'t need your location in the background (navigation, workout tracking), open its permissions and set Location to \"Allow only while using the app\". Leave it if you were recording a route.</string>
+    <string name="finding_mobile_data_plan">Plan: turn off this app\'s background data (it will still sync over Wi-Fi) or turn on Data Saver; if that\'s not enough, restrict it in the background.</string>
+    <string name="finding_left_alone">This app is protected or you chose to leave it alone, so there is nothing to do here.</string>
+    <string name="finding_bt_scan_title">Bluetooth was scanning for %1$s (%2$.0f%% of the time on battery)</string>
+    <string name="finding_bt_scan_apps">Scanning the longest: %1$s.</string>
+    <string name="finding_bt_scan_detail">Constant searching for devices wakes the phone. Plan: 1) in the app\'s settings, turn off searching for devices or beacons, 2) take away its Nearby devices permission or restrict it in the background. Apps for a watch, a car or tracking tags may then stop connecting on their own.</string>
+    <string name="diag_wifi_off">Wi-Fi turned off</string>
+    <string name="diag_bt_scan_apps">Bluetooth scanning by app</string>
+    <string name="diag_bt_scan_note">Android counts this time separately for each app, so it can be longer than the total.</string>
 </resources>

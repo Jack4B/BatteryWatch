@@ -1,0 +1,4 @@
+- Widać, które aplikacje stale skanują Bluetooth
+- Plan naprawy nie proponuje już ograniczania aplikacji zostawionych w spokoju
+- Rozpoznawanie wybudzeń przez Bluetooth i modem na telefonach z układem MediaTek
+- Widać, jak długo Wi-Fi było wyłączone

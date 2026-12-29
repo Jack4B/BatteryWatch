@@ -29,6 +29,7 @@ import pl.foxsoftware.batterywatch.domain.BatteryCapacity
 import pl.foxsoftware.batterywatch.domain.DeepSignals
 import pl.foxsoftware.batterywatch.data.CommandShell
 import pl.foxsoftware.batterywatch.domain.DrainSuspectsEngine
+import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
 import pl.foxsoftware.batterywatch.domain.Finding
 import pl.foxsoftware.batterywatch.domain.FindingsEngine
 import pl.foxsoftware.batterywatch.domain.ProtectionReason
@@ -48,6 +49,8 @@ data class DiagnosisState(
     val suspects: List<Suspect> = emptyList(),
     /** Pojemność baterii z raportu albo z licznika ładunku; null = nieznana. */
     val capacityMah: Int? = null,
+    /** Ustawienia telefonu z chwili analizy, z których powstały ustalenia. */
+    val device: DeviceSnapshot? = null,
     /** Pakiety z raportu, które są teraz zatrzymane. */
     val stopped: Set<String> = emptySet(),
     /** Wynik z poprzedniego cyklu ładowania, do porównania „przed i po”. */
@@ -82,7 +85,12 @@ class AnalysisRepository(
         scope.launch {
             trusted.packages.drop(1).collect {
                 val s = _state.value
-                if (s.report != null) _state.update { it.copy(suspects = suspects(s.report, s.signals, s.protection, s.capacityMah)) }
+                if (s.report != null) _state.update {
+                    it.copy(
+                        suspects = suspects(s.report, s.signals, s.protection, s.capacityMah),
+                        findings = s.device?.let { d -> findings(s.report, d, s.protection) } ?: it.findings,
+                    )
+                }
             }
         }
         // Zgoda Shizuku albo nadane uprawnienia: Diagnoza, która wcześniej nie miała skąd czytać, rusza sama
@@ -122,13 +130,13 @@ class AnalysisRepository(
             val deep = signals.collect()
             val currentRoles = roles.read()
             val uids = report.apps.mapTo(mutableSetOf()) { it.uid }
+            // Także aplikacje spoza szacunku zużycia, bo i o nich mówią ustalenia i raport
+            (report.bluetoothScans + report.partialWakelocks).mapNotNullTo(uids) { it.owner?.let(BatteryStatsParser::parseUid) }
             deep.alarms?.packages?.mapTo(uids) { it.uid }
             deep.jobs?.packages?.mapTo(uids) { it.uid }
             deep.power?.wakeLocks?.mapTo(uids) { it.blamedUid }
             deep.crashes?.mapTo(uids) { it.uid }
             val protection = uids.mapNotNull { uid -> names.protection(uid, currentRoles)?.let { uid to it } }.toMap()
-            fun restrictable(uid: Int) = if (uid in protection) null else names.packageOf(uid)
-            val findings = FindingsEngine.evaluate(report, snap, names::name, names::packageOf, ::restrictable)
             val capacity = BatteryCapacity.estimate(report.estimatedCapacityMah, snap.chargeCounterUah, snap.levelPct)
             val now = System.currentTimeMillis()
             val previous = withContext(Dispatchers.IO) {
@@ -139,7 +147,7 @@ class AnalysisRepository(
             }
             _markedDone.value = planPrefs.markedDone
             _state.value = DiagnosisState(
-                report = report, findings = findings, analyzedAt = now, protection = protection, signals = deep,
+                report = report, device = snap, findings = findings(report, snap, protection), analyzedAt = now, protection = protection, signals = deep,
                 suspects = suspects(report, deep, protection, capacity), capacityMah = capacity,
                 stopped = stoppedIn(report), previousCycle = previous, resetBelowFull = report.resetBelowFull(snap.levelPct),
             )
@@ -160,6 +168,14 @@ class AnalysisRepository(
     }
 
     private fun fail(message: Txt) = _state.update { it.copy(loading = false, error = message) }
+
+    /** Aplikacje chronione i zostawione w spokoju zostają w opisie, ale nic z nimi nie proponujemy. */
+    private fun findings(report: BatteryStatsReport, device: DeviceSnapshot, protection: Map<Int, ProtectionReason>): List<Finding> {
+        fun alone(uid: Int) = uid in protection || names.packageOf(uid) in trusted.packages.value
+        return FindingsEngine.evaluate(
+            report, device, names::name, names::packageOf, { uid -> if (alone(uid)) null else names.packageOf(uid) }, ::alone,
+        )
+    }
 
     private fun suspects(report: BatteryStatsReport?, deep: DeepSignals, protection: Map<Int, ProtectionReason>, capacity: Int?): List<Suspect> =
         DrainSuspectsEngine.evaluate(report, deep, names::name, names::packageOf, protection::get, trusted.packages.value, capacity)

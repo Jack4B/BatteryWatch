@@ -66,7 +66,10 @@ data class BatteryStatsReport(
     val wifiMulticastWakelockMs: Long,
     /** Udział czasu włączonego ekranu w kubełkach jasności: dark/dim/medium/light/bright -> %. */
     val brightnessPct: Map<String, Double>,
-    val wifiDisconnectedMs: Long,
+    /** Wi-Fi włączone, ale bez połączenia. null, gdy telefon nie podał stanów Wi-Fi (to nie to samo co zero). */
+    val wifiDisconnectedMs: Long?,
+    /** Wi-Fi wyłączone; null jak wyżej. */
+    val wifiOffMs: Long? = null,
     /**
      * Udział czasu ze słabym sygnałem komórkowym, w %: "poor" + "very poor" z rozkładu RSRP,
      * a gdy go nie ma (AOSP, Pixel) "none" + "poor" z "Phone signal levels".
@@ -80,6 +83,8 @@ data class BatteryStatsReport(
     val apps: List<AppUsage>,
     val partialWakelocks: List<TimedEntry>,
     val kernelWakelocks: List<TimedEntry>,
+    /** Kto skanował Bluetooth. Android liczy te czasy osobno dla każdej aplikacji, bywają dłuższe niż [bluetoothScanMs]. */
+    val bluetoothScans: List<TimedEntry> = emptyList(),
     val wakeupReasons: List<TimedEntry>,
     /** Chwila ostatniego resetu statystyk ("Start clock time"), czyli identyfikator cyklu ładowania; null, gdy brak. */
     val startClockTime: String? = null,
@@ -215,12 +220,13 @@ object BatteryStatsParser {
             }
         }
 
-        // Wi-Fi rozłączone
+        // Stany Wi-Fi. Zrzut pomija stany z zerowym czasem, więc zero jest pewne tylko wtedy, gdy podał jakikolwiek inny.
         val wifiStatesIdx = lines.indexOfFirst { it.trim() == "Wifi states:" }
-        val wifiDisconn = if (wifiStatesIdx >= 0) {
-            lines.drop(wifiStatesIdx + 1).take(8).firstOrNull { it.trim().startsWith("disconn ") }
-                ?.let { parseDuration(it.substringBefore("(")) } ?: 0L
-        } else 0L
+        val wifiState = Regex("""^\s+(\w+) ($DURATION_CHARS) \(""")
+        val wifiStates = if (wifiStatesIdx < 0) emptyMap() else lines.drop(wifiStatesIdx + 1)
+            .takeWhile { !it.trimEnd().endsWith(":") }.mapNotNull { wifiState.find(it) }
+            .associate { it.groupValues[1] to parseDuration(it.groupValues[2]) }
+        fun wifiMs(vararg states: String) = if (wifiStates.isEmpty()) null else states.sumOf { wifiStates[it] ?: 0L }
 
         // Słaby sygnał komórkowy
         val rsrpIdx = lines.indexOfFirst { it.contains("Cellular Rx signal strength (RSRP):") }
@@ -267,7 +273,8 @@ object BatteryStatsParser {
             partialWakelockMs = headerDuration("Total partial wakelock time: "),
             wifiMulticastWakelockMs = headerDuration("Total WiFi Multicast wakelock time: "),
             brightnessPct = brightness,
-            wifiDisconnectedMs = wifiDisconn,
+            wifiDisconnectedMs = wifiMs("disconn", "no_net", "scanning"),
+            wifiOffMs = wifiMs("off"),
             cellPoorSignalPct = poorPct,
             signalScanningMs = lines.firstOrNull { it.trim().startsWith("Signal scanning time:") }
                 ?.let { parseDuration(it.substringAfter("Signal scanning time:").substringBefore("(")) } ?: 0L,
@@ -276,6 +283,7 @@ object BatteryStatsParser {
             apps = mergedApps.sortedByDescending { it.onBatteryMah },
             partialWakelocks = parseTimedSection(lines, "All partial wake locks:", "Wake lock ", hasOwner = true),
             kernelWakelocks = parseTimedSection(lines, "All kernel wake locks:", "Kernel Wake lock ", hasOwner = false),
+            bluetoothScans = parseBluetoothScans(lines),
             wakeupReasons = parseTimedSection(lines, "All wakeup reasons:", "Wakeup reason ", hasOwner = false),
             startClockTime = header("Start clock time: ")?.trim()?.takeIf { it.isNotEmpty() },
             split = split,
@@ -442,6 +450,20 @@ object BatteryStatsParser {
             }
         }
         return out
+    }
+
+    private val bluetoothScan = Regex("""^ {4}Bluetooth Scan \(total actual realtime\): ($DURATION_CHARS) \((\d+) times\)""")
+
+    /** Czas skanowania stoi w bloku szczegółowym UID, także aplikacji, których nie ma w szacunku zużycia. */
+    private fun parseBluetoothScans(lines: List<String>): List<TimedEntry> {
+        var owner: String? = null
+        val out = mutableListOf<TimedEntry>()
+        for (l in lines) {
+            uidDetailHeader.find(l)?.let { owner = it.groupValues[1] }
+            val m = bluetoothScan.find(l) ?: continue
+            out += TimedEntry(owner ?: continue, "Bluetooth", parseDuration(m.groupValues[1]), m.groupValues[2].toIntOrNull() ?: 0)
+        }
+        return out.filter { it.durationMs > 0 }.sortedByDescending { it.durationMs }
     }
 
     private fun parseTimedSection(lines: List<String>, header: String, prefix: String, hasOwner: Boolean): List<TimedEntry> {

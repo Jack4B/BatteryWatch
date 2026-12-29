@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-29
+
+### Added
+- The repair plan shows when Bluetooth scans most of the time, and which apps do it. Scanning time by app is also in Diagnosis, Data and in the report for AI.
+- Diagnosis and the report for AI show how long Wi-Fi was turned off, which explains high mobile data use.
+
+### Fixed
+- The repair plan offered to restrict apps you had left alone, and gave advice about protected apps. It now only describes them. The report for AI marks them everywhere, not only in the app table.
+- Wakeups by Bluetooth and the modem were not recognized on phones with a MediaTek chip.
+- "Wi-Fi disconnected" showed zero when the phone didn't report it. It now shows "no data".
+
 ## [1.8.0] - 2026-12-27
 
 ### Added

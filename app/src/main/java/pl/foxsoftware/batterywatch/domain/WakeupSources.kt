@@ -6,10 +6,11 @@ import pl.foxsoftware.batterywatch.data.TimedEntry
 
 /** Sprzętowe źródło wybudzeń, rozpoznane po nazwie wakelocka jądra albo powodu wybudzenia. */
 enum class WakeSource(@StringRes val label: Int, @StringRes val plan: Int, val patterns: List<String>) {
+    // "bgf_", "dpmaif" i "ttycmipc" to nazwy z telefonów z układem MediaTek.
     // Kolejność ma znaczenie: pierwsza pasująca grupa wygrywa (np. "wlan" przed ogólnym "ipa").
-    BLUETOOTH(R.string.wake_bluetooth, R.string.wake_bluetooth_plan, listOf("bluetooth", "btpower", "bt_", "hs_uart", "qup_uart")),
+    BLUETOOTH(R.string.wake_bluetooth, R.string.wake_bluetooth_plan, listOf("bluetooth", "btpower", "bt_", "hs_uart", "qup_uart", "bgf_")),
     WIFI(R.string.wake_wifi, R.string.wake_wifi_plan, listOf("wlan", "wcnss", "cnss", "wifi", "wow_wl")),
-    MODEM(R.string.wake_modem, R.string.wake_modem_plan, listOf("qcom_rx_wakelock", "rmnet", "ipa", "modem", "radio", "rilj", "ccci", "qmi")),
+    MODEM(R.string.wake_modem, R.string.wake_modem_plan, listOf("qcom_rx_wakelock", "rmnet", "ipa", "modem", "radio", "rilj", "ccci", "qmi", "dpmaif", "ttycmipc")),
     SENSORS(R.string.wake_sensors, R.string.wake_sensors_plan, listOf("adsp", "slpi", "sensor")),
     ALARMS(R.string.wake_alarms, R.string.wake_alarms_plan, listOf("alarm", "timerfd")),
 }

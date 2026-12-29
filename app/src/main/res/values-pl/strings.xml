@@ -96,7 +96,7 @@
     <string name="gestures_hint_xiaomi">Sprawdź Ustawienia → Dodatkowe ustawienia → Skróty gestów.</string>
     <string name="gestures_hint_generic">Wpisz „gesty” w wyszukiwarce Ustawień: latarkę może włączać gest przy zgaszonym ekranie albo skrót przycisku.</string>
     <string name="finding_connectivity_title">Niestabilna łączność (zmiany sieci: %1$d)</string>
-    <string name="finding_connectivity_detail">Wi-Fi rozłączone przez %1$s, słaby sygnał komórkowy przez %2$.0f%% czasu. Każde przełączenie budzi modem i CPU. Pomaga wyłączenie przełączania Wi-Fi/sieć komórkowa (asystent Wi-Fi) i zapomnienie słabych sieci.</string>
+    <string name="finding_connectivity_detail">Słaby sygnał komórkowy przez %1$.0f%% czasu. Każde przełączenie budzi modem i CPU. Pomaga wyłączenie przełączania Wi-Fi/sieć komórkowa (asystent Wi-Fi) i zapomnienie słabych sieci.</string>
     <string name="finding_weak_signal_title">Słaby zasięg sieci komórkowej</string>
     <string name="finding_weak_signal_detail">Sygnał był słaby przez %1$.0f%% czasu na baterii. Przy słabym sygnale modem nadaje mocniej i dłużej, a telefon częściej szuka lepszej stacji.</string>
     <string name="finding_weak_signal_scanning">Telefon szukał sieci (brak zasięgu) przez %1$s.</string>
@@ -126,9 +126,9 @@
     <string name="finding_screen_off_no_app_causes">Aplikacje nie tłumaczą tego zużycia: sprawdź poniżej wnioski o modemie, Wi-Fi i wybudzeniach.</string>
     <string name="cause_flashlight">Latarka</string>
     <string name="finding_gps_title">%1$s: GPS przez %2$s przy zgaszonym ekranie</string>
-    <string name="finding_gps_detail">%1$d mAh. Plan: jeśli aplikacja nie potrzebuje lokalizacji w tle (nawigacja, trening), otwórz jej uprawnienia i ustaw Lokalizację na „Zezwalaj tylko podczas używania aplikacji”. Zostaw, jeśli to było nagrywanie trasy.</string>
+    <string name="finding_gps_detail">%1$d mAh.</string>
     <string name="finding_mobile_data_title">%1$s używa danych komórkowych przy zgaszonym ekranie (%2$d mAh)</string>
-    <string name="finding_mobile_data_detail">Pobrano łącznie przez sieć komórkową: %1$.1f MB. Każda transmisja trzyma modem w gotowości przez kilka sekund. Plan: wyłącz tej aplikacji dane w tle (zsynchronizuje się przez Wi-Fi) albo włącz Oszczędzanie danych; jeśli to za mało, ogranicz ją w tle.</string>
+    <string name="finding_mobile_data_detail">Pobrano łącznie przez sieć komórkową: %1$.1f MB. Każda transmisja trzyma modem w gotowości przez kilka sekund.</string>
     <string name="finding_wake_title">%1$s: telefon wybudzony %2$d× (%3$.0f/h)</string>
     <string name="finding_wake_top">Najczęściej: %1$s (najdłuższe źródło: łącznie %2$s czuwania).</string>
     <string name="finding_wake_alarm_apps">Najwięcej alarmów: %1$s.</string>
@@ -831,4 +831,14 @@
     <string name="hist_show_all">Pokaż wszystkie dni (%1$d)</string>
     <string name="ai_nights_title">Ostatnie noce (23:00–6:00, na baterii)</string>
     <string name="ai_night">−%1$.1f%% w %2$.1f h, %3$.1f%%/h, ekran włączony %4$d min</string>
+    <string name="finding_connectivity_wifi">Wi-Fi wyłączone lub rozłączone przez %1$s.</string>
+    <string name="finding_gps_plan">Plan: jeśli aplikacja nie potrzebuje lokalizacji w tle (nawigacja, trening), otwórz jej uprawnienia i ustaw Lokalizację na „Zezwalaj tylko podczas używania aplikacji”. Zostaw, jeśli to było nagrywanie trasy.</string>
+    <string name="finding_mobile_data_plan">Plan: wyłącz tej aplikacji dane w tle (zsynchronizuje się przez Wi-Fi) albo włącz Oszczędzanie danych; jeśli to za mało, ogranicz ją w tle.</string>
+    <string name="finding_left_alone">Ta aplikacja jest chroniona albo została zostawiona w spokoju, więc nic tu nie trzeba robić.</string>
+    <string name="finding_bt_scan_title">Bluetooth skanował przez %1$s (%2$.0f%% czasu na baterii)</string>
+    <string name="finding_bt_scan_apps">Najdłużej skanowały: %1$s.</string>
+    <string name="finding_bt_scan_detail">Ciągłe szukanie urządzeń budzi telefon. Plan: 1) w ustawieniach aplikacji wyłącz szukanie urządzeń lub nadajników, 2) odbierz jej uprawnienie Urządzenia w pobliżu albo ogranicz ją w tle. Aplikacje zegarka, auta i lokalizatorów mogą wtedy przestać łączyć się same.</string>
+    <string name="diag_wifi_off">Wi-Fi wyłączone</string>
+    <string name="diag_bt_scan_apps">Skanowanie Bluetooth według aplikacji</string>
+    <string name="diag_bt_scan_note">Android liczy ten czas osobno dla każdej aplikacji, więc może być dłuższy niż łączny.</string>
 </resources>

@@ -169,6 +169,12 @@ wait("chart of nights", lambda: scroll_to("Nights"))
 wait("fast drain alert from background work", lambda: re.search(rf"NotificationRecord\(.*pkg={PKG} .*id=110 ", sh("dumpsys notification --noredact")), 120)
 alive()
 
+# Dane z batterystats tej wersji Androida, z sekcją łączności na dole
+tab(1, "Diagnosis")
+tap("Data", scrolling=False)
+wait("network data", lambda: scroll_to("Wi-Fi turned off"), 120)
+shot("9-data")
+
 tab(0, "Overview")
 tap("Settings", scrolling=False)
 shot("6-settings")

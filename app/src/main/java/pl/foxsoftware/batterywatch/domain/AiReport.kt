@@ -70,7 +70,7 @@ class AiReport(
 
     /** Nazwy aplikacji z innych profili (praca, Private Space) mogą wystąpić w opisach ustaleń. */
     private val hiddenNames: List<String> =
-        (r.apps.map { it.uid } + input.suspects.map { it.uid }).distinct().filterNot(::own).map(nameOf).sortedByDescending { it.length }
+        (r.apps.map { it.uid } + input.suspects.map { it.uid } + r.bluetoothScans.mapNotNull { e -> e.owner?.let(BatteryStatsParser::parseUid) }).distinct().filterNot(::own).map(nameOf).sortedByDescending { it.length }
 
     fun markdown(): String = buildString {
         append("# ").append(t(R.string.ai_doc_title)).append("\n\n")
@@ -120,7 +120,8 @@ class AiReport(
         item(R.string.diag_weak_cell, t(R.string.diag_pct_time, r.cellPoorSignalPct))
         if (r.signalScanningMs > 0) item(R.string.ai_searching_network, fmt(r.signalScanningMs))
         item(R.string.diag_conn_changes, r.connectivityChanges.toString())
-        item(R.string.diag_wifi_disc, fmt(r.wifiDisconnectedMs))
+        item(R.string.diag_wifi_disc, r.wifiDisconnectedMs?.let(::fmt))
+        item(R.string.diag_wifi_off, r.wifiOffMs?.let(::fmt))
         item(R.string.diag_multicast, fmt(r.wifiMulticastWakelockMs))
         item(R.string.diag_bt_scan, fmt(r.bluetoothScanMs))
     }
@@ -185,7 +186,15 @@ class AiReport(
             for (e in r.partialWakelocks.sortedByDescending { it.durationMs }.take(MAX_ROWS)) {
                 val uid = e.owner?.let { BatteryStatsParser.parseUid(it) }
                 val tag = if (uid == null || own(uid)) " `${safe(e.name)}`" else ""
-                line("- ${uid?.let(::app) ?: "?"}$tag: ${fmt(e.durationMs)}, ${e.count}×")
+                line("- ${uid?.let(::app) ?: "?"}$tag: ${fmt(e.durationMs)}, ${e.count}×${uid?.let(::untouchable).orEmpty()}")
+            }
+        }
+        if (r.bluetoothScans.isNotEmpty()) section(R.string.diag_bt_scan_apps) {
+            append(t(R.string.diag_bt_scan_note)).append("\n\n")
+            for (e in r.bluetoothScans.take(MAX_ROWS)) {
+                val uid = e.owner?.let { BatteryStatsParser.parseUid(it) } ?: continue
+                val pkg = packageOf(uid)?.takeIf { own(uid) }?.let { " (`${safe(it)}`)" }.orEmpty()
+                line("- ${app(uid)}$pkg: ${fmt(e.durationMs)}, ${e.count}×${untouchable(uid)}")
             }
         }
         for ((title, entries) in listOf(R.string.diag_kernel_wakelocks to r.kernelWakelocks, R.string.diag_wakeup_reasons to r.wakeupReasons)) {
@@ -282,6 +291,12 @@ class AiReport(
             input.restricted == null -> t(R.string.value_unknown)
             else -> t(R.string.ai_state_free)
         }
+    }
+
+    /** Dopisek przy aplikacji, której nie wolno proponować do ograniczenia; pusty, gdy wolno. */
+    private fun untouchable(uid: Int): String {
+        val pkg = packageOf(uid)
+        return if (uid in input.protection || (pkg != null && pkg in input.trusted)) " (" + state(uid, pkg) + ")" else ""
     }
 
     private fun own(uid: Int) = uid / 100_000 == input.userId || uid < 10_000

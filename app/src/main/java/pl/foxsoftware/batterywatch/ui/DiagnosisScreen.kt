@@ -309,13 +309,18 @@ private fun LazyListScope.details(
     item(key = "wakelocks") {
         TimedList(stringResource(R.string.diag_app_wakelocks), r.partialWakelocks) { it.owner?.let { o -> vm.appName(BatteryStatsParser.parseUid(o)) } }
     }
+    if (r.bluetoothScans.isNotEmpty()) item(key = "bt_scans") {
+        TimedList(stringResource(R.string.diag_bt_scan_apps), r.bluetoothScans.map { it.copy(name = it.owner?.let { o -> vm.appName(BatteryStatsParser.parseUid(o)) } ?: "?") }) { null }
+        Hint(stringResource(R.string.diag_bt_scan_note))
+    }
     item(key = "kernel") { TimedList(stringResource(R.string.diag_kernel_wakelocks), r.kernelWakelocks) { null } }
     item(key = "reasons") { TimedList(stringResource(R.string.diag_wakeup_reasons), r.wakeupReasons) { null } }
     item(key = "network") {
         SectionTitle(stringResource(R.string.diag_network))
         AppCard {
             KeyValueRow(stringResource(R.string.diag_conn_changes), r.connectivityChanges.toString())
-            KeyValueRow(stringResource(R.string.diag_wifi_disc), fmt(r.wifiDisconnectedMs))
+            KeyValueRow(stringResource(R.string.diag_wifi_disc), r.wifiDisconnectedMs?.let(::fmt) ?: stringResource(R.string.value_unknown))
+            KeyValueRow(stringResource(R.string.diag_wifi_off), r.wifiOffMs?.let(::fmt) ?: stringResource(R.string.value_unknown))
             KeyValueRow(stringResource(R.string.diag_weak_cell), stringResource(R.string.diag_pct_time, r.cellPoorSignalPct))
             KeyValueRow(stringResource(R.string.diag_multicast), fmt(r.wifiMulticastWakelockMs))
             KeyValueRow(stringResource(R.string.diag_bt_scan), fmt(r.bluetoothScanMs))

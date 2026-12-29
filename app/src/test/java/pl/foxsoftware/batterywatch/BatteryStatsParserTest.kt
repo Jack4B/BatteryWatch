@@ -6,6 +6,7 @@ import org.junit.Test
 import pl.foxsoftware.batterywatch.data.BatteryStatsParser
 import pl.foxsoftware.batterywatch.data.BatteryStatsReport
 import pl.foxsoftware.batterywatch.domain.DeviceSnapshot
+import pl.foxsoftware.batterywatch.domain.Finding
 import pl.foxsoftware.batterywatch.domain.FindingsEngine
 import pl.foxsoftware.batterywatch.domain.Severity
 import pl.foxsoftware.batterywatch.data.AppUsage
@@ -137,6 +138,11 @@ class BatteryStatsParserTest {
         assertEquals(WakeSource.WIFI, c("wlan_rx_wake"))
         assertEquals(WakeSource.ALARMS, c("Abort: Pending Wakeup Sources: [timerfd]"))
         assertEquals(WakeSource.ALARMS, c("271 pm8xxx_rtc_alarm"))
+        // MediaTek (realme RMX5085)
+        assertEquals(WakeSource.BLUETOOTH, c("630 BGF_SW_IRQ"))
+        assertEquals(WakeSource.BLUETOOTH, c("Abort: Pending Wakeup Sources: bt_drv_io"))
+        assertEquals(WakeSource.MODEM, c("dpmaif_wakelock"))
+        assertEquals(WakeSource.MODEM, c("ttyCMIPC1"))
         assertEquals(null, c("PowerManagerService.WakeLocks"))
 
         assertEquals("qcom_rx_wakelock", WakeupSources.shortName("Abort: Pending Wakeup Sources: qcom_rx_wakelock"))
@@ -168,6 +174,55 @@ class BatteryStatsParserTest {
             .first { it.id == "mobile_data_10999" }
         assertEquals(Severity.MEDIUM, f.severity)
         assertEquals(listOf(FixAction.OpenSettings::class, FixAction.RestrictApp::class), f.actions.map { it::class })
+    }
+
+    /** „Nie ruszaj” i ochrona obowiązują też w planie: opis zostaje, ale bez przycisków i rad. */
+    @Test
+    fun leftAloneAppsGetNoActions() {
+        val alone = report.apps.filter { it.uid >= 10_000 }.map { it.uid }.toSet()
+        val scans = report.copy(bluetoothScanMs = report.timeOnBatteryMs)
+        fun findings(leave: Set<Int>) = FindingsEngine.evaluate(
+            scans, snapshot, { "uid$it" }, { "pkg$it" }, { uid -> "pkg$uid".takeIf { uid !in leave } }, { it in leave },
+        )
+        fun List<Finding>.aboutApps() = flatMap { f -> f.actions.filter { it is FixAction.RestrictApp || (it as? FixAction.OpenSettings)?.packageName != null } }
+        assertTrue(findings(emptySet()).aboutApps().isNotEmpty())
+        val left = findings(alone)
+        assertEquals(emptyList<FixAction>(), left.aboutApps())
+        assertTrue("opis zostaje", left.any { it.appUid in alone })
+        // Sama flaga wystarcza, nawet gdy ktoś poda pakiet do ograniczenia
+        assertEquals(
+            emptyList<FixAction>(),
+            FindingsEngine.evaluate(scans, snapshot, { "uid$it" }, { "pkg$it" }, { null }, { it in alone }).aboutApps(),
+        )
+    }
+
+    @Test
+    fun bluetoothScanningNamesTheApps() {
+        assertEquals(160, report.bluetoothScans.single { it.owner == "1002" }.count)
+        val top = report.bluetoothScans.first()
+        assertEquals(7 * 3_600_000L + 22 * 60_000 + 29_592, top.durationMs)
+        assertEquals(395, top.count)
+        assertTrue(report.bluetoothScans.none { it.durationMs == 0L })
+
+        val normal = FindingsEngine.evaluate(report, snapshot, { "uid$it" }, { "pkg$it" }, { "pkg$it" })
+        assertTrue("13% czasu to nie ciągłe skanowanie", normal.none { it.id == "bt_scan" })
+        val f = FindingsEngine.evaluate(report.copy(bluetoothScanMs = report.timeOnBatteryMs), snapshot, { "uid$it" }, { "pkg$it" }, { "pkg$it" })
+            .first { it.id == "bt_scan" }
+        val uid = BatteryStatsParser.parseUid(top.owner!!)
+        assertTrue(f.actions.any { it is FixAction.RestrictApp && it.packageName == "pkg$uid" })
+        assertTrue("systemowy Bluetooth zostaje", f.actions.none { it is FixAction.RestrictApp && it.packageName == "pkg1002" })
+    }
+
+    @Test
+    fun missingWifiStatesAreUnknownNotZero() {
+        fun wifi(states: String) = BatteryStatsParser.parse("Statistics since last charge:\n  Time on battery: 1h 0m 0s 0ms (1%) realtime\n$states")
+        assertEquals(null, wifi("").wifiDisconnectedMs)
+        assertEquals(null, wifi("     Wifi states: (no activity)\n").wifiOffMs)
+        val r = wifi("     Wifi states:\n       off 40m 0s 0ms (66,7%) \n       sta 20m 0s 0ms (33,3%) \n     Wifi supplicant states:\n       disconn 5m 0s 0ms (8,3%) \n")
+        assertEquals(0L, r.wifiDisconnectedMs)
+        assertEquals(2_400_000L, r.wifiOffMs)
+        assertEquals(3_600_000L + 45 * 60_000 + 35_743, report.wifiDisconnectedMs)
+        assertEquals(0L, report.wifiOffMs)
     }
 
     @Test

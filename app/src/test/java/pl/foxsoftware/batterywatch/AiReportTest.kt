@@ -106,6 +106,15 @@ class AiReportTest {
         assertTrue("PROTECTED, leave alone" in rowOf(top, render(input().copy(protection = mapOf(top to ProtectionReason.KEYBOARD)))))
         assertTrue("PROTECTED, the user" in rowOf(top, render(input().copy(trusted = setOf(pkg), restricted = setOf(pkg)))))
         assertTrue("already restricted" in rowOf(top, render(input().copy(restricted = setOf(pkg)))))
+        // Tak samo tam, gdzie aplikacja jest wymieniona poza tabelą
+        val label = "u0a${top - 10_000}"
+        val report = dump.copy(
+            partialWakelocks = listOf(TimedEntry(label, "sync", 60_000, 3)), bluetoothScans = listOf(TimedEntry(label, "Bluetooth", 60_000, 3)),
+        )
+        val lines = render(input().copy(report = report, trusted = setOf(pkg))).lines().filter { it.startsWith("- App$top") }
+        assertEquals(2, lines.size)
+        assertTrue("$lines", lines.all { "PROTECTED, the user" in it })
+        assertTrue(render(input().copy(report = report)).lines().filter { it.startsWith("- App$top") }.none { "(PROTECTED" in it || "not restricted" in it })
     }
 
     /** Nieznany stan ograniczeń to nie „bez ograniczeń”. */
@@ -124,12 +133,14 @@ class AiReportTest {
         val report = dump.copy(
             apps = listOf(dump.apps.first { it.uid == top }.copy(uid = other)),
             partialWakelocks = listOf(TimedEntry("u10a${top - 10_000}", "com.secret/.Sync", 60_000, 3)),
+            bluetoothScans = listOf(TimedEntry("u10a${top - 10_000}", "Bluetooth", 3_600_000, 3)),
+            bluetoothScanMs = dump.timeOnBatteryMs,
         )
-        val findings = FindingsEngine.evaluate(dump.copy(apps = report.apps), device, { "Secret app" }, { "com.secret" }, { "com.secret" })
+        val findings = FindingsEngine.evaluate(report, device, { "Secret app" }, { "com.secret" }, { "com.secret" })
         val md = render(
             input().copy(report = report, plan = RepairPlanner.build(findings, 2.0, device, emptySet(), emptySet(), emptySet(), true)),
         ) { "Secret app" }
-        assertTrue("app from another profile" in md)
+        assertTrue("app from another profile" in md && "Bluetooth was scanning" in md)
         assertFalse(md.contains("secret", ignoreCase = true))
     }
 
